@@ -1,3 +1,5 @@
+import {copy,locale,home,guides} from "../../siteCopy";
+import {SiteDesigner,draftSite} from "../SiteDesigner";
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion, useReducedMotion } from "motion/react";
@@ -150,7 +152,14 @@ type PlanRow = {
 export default function LandingPage() {
   const bundle = useI18nBundle();
   const reduced = useReducedMotion();
-  const [lang, setLang] = useState("az");
+  const lang=locale(window.location.pathname);
+  const c=copy[lang];
+  const setLang=(l:string)=>window.location.assign(home(l)+location.search+location.hash);
+  const [site,setSite]=useState(draftSite);
+  const [support,setSupport]=useState("");
+  useEffect(()=>{fetch("/api/public/settings").then(r=>r.json()).then(d=>{if(/^[1-9]\d{7,14}$/.test(d.support_whatsapp))setSupport(d.support_whatsapp)}).catch(()=>{})},[]);
+  const signup="/register?lang="+lang;
+  function saveDraft(v:typeof site){setSite(v);try{sessionStorage.setItem("siteDraft",JSON.stringify(v))}catch{}}
   const [cms, setCms] = useState<LandingCms>(() => parseLandingCms(null));
   const [plans, setPlans] = useState<PlanRow[]>([]);
   const [plansError, setPlansError] = useState(false);
@@ -158,14 +167,7 @@ export default function LandingPage() {
   const [scrolled, setScrolled] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
-  useEffect(() => {
-    fetch("/api/public/settings")
-      .then((r) => r.json())
-      .then((s: { default_language?: string }) => {
-        if (s.default_language) setLang(s.default_language);
-      })
-      .catch(() => {});
-  }, []);
+
 
   useEffect(() => {
     fetch("/api/public/landing-cms")
@@ -178,7 +180,7 @@ export default function LandingPage() {
     fetch("/api/public/analytics/ping", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ path: "/" }),
+      body: JSON.stringify({ path: "/",source:new URLSearchParams(location.search).get("utm_source") }),
     }).catch(() => {});
   }, []);
 
@@ -220,6 +222,8 @@ export default function LandingPage() {
   const tc = (k: keyof LandingCmsCopy) => {
     const raw = cms.copy?.[k];
     if (raw != null && String(raw).trim()) return String(raw).trim();
+    const defaults:Record<string,string>={hero_badge:"MenuGo • Web + QR",hero_title:c[0],hero_sub:c[1],cta_primary:c[2],cta_demo:c[3],hero_trust:c[11],footer_tagline:c[4]};
+    if(defaults[k]) return defaults[k];
     return t(CMS_COPY_I18N_KEYS[k]);
   };
   const sec = (k: Parameters<typeof sectionEnabled>[1]) => sectionEnabled(cms, k);
@@ -231,8 +235,8 @@ export default function LandingPage() {
       const ik = CMS_COPY_I18N_KEYS[key];
       return bundle[lang]?.[ik] || bundle.en?.[ik] || bundle.az?.[ik] || "";
     };
-    const title = pickCopy("meta_title") || "MenuGo — Restoranlar üçün QR Menyu Yaratma Platforması";
-    const desc = pickCopy("meta_description");
+    const title = cms.copy?.meta_title || c[0]+" | MenuGo";
+    const desc = cms.copy?.meta_description || c[1];
     document.title = title;
     const setMeta = (name: string, content: string, attr: "name" | "property" = "name") => {
       let el = document.querySelector(`meta[${attr}="${name}"]`);
@@ -250,23 +254,29 @@ export default function LandingPage() {
     }
     setMeta("og:title", title, "property");
     setMeta("twitter:title", title);
-    setMeta("og:url", "https://menugo.az/", "property");
+    setMeta("og:url","https://menugo.az"+home(lang),"property");
     let canonical = document.querySelector('link[rel="canonical"]');
     if (!canonical) {
       canonical = document.createElement("link");
       canonical.setAttribute("rel", "canonical");
       document.head.appendChild(canonical);
     }
-    canonical.setAttribute("href", "https://menugo.az/");
+    canonical.setAttribute("href","https://menugo.az"+home(lang));
     document.documentElement.setAttribute("lang", lang);
   }, [lang, bundle, cms.copy]);
 
   const lim = (n: number) => (n < 0 ? "∞" : String(n));
   const brand = tc("brand_name") || "MenuGo";
   const demoLeadUrl = `/demo/${DEMO_QR_PUBLIC_SLUG}`;
-  const demoBase = `/r/${DEMO_MENU_PREVIEW_SLUG}?preview=true`;
+  const demoBase = `/r/${DEMO_MENU_PREVIEW_SLUG}?preview=true&studioPreview=1`;
   const showcaseTemplates = MENU_TEMPLATES.slice(0, 6);
-  const faq: LandingCmsFaqItem[] = Array.isArray(cms.faq) && cms.faq.length > 0 ? cms.faq : DEFAULT_FAQ;
+  const localizedFaq={
+    az:[{q:"Bu sayt yalnız QR kodla açılır?",a:"Xeyr. Restoranınızın linkini sosial şəbəkələrdə paylaşa bilərsiniz. Müştəri linkdən menyuya baxıb sifariş verə bilər."},{q:"Öz domenimi qoşa bilərəm?",a:c[7]},...DEFAULT_FAQ],
+    en:[{q:"Do guests need a QR code?",a:"No. Share your site link online so guests can browse and order directly."},{q:"Can I use my own domain?",a:c[7]},{q:"Can I start for free?",a:c[12]}],
+    tr:[{q:"QR kod gerekli mi?",a:"Hayır. Site bağlantısını paylaşın, müşteriler doğrudan sipariş verebilir."},{q:"Kendi alan adımı kullanabilir miyim?",a:c[7]},{q:"Ücretsiz başlayabilir miyim?",a:c[12]}],
+    ru:[{q:"Обязательно ли сканировать QR-код?",a:"Нет. Гости могут открыть сайт по ссылке и сделать заказ."},{q:"Можно подключить свой домен?",a:c[7]},{q:"Можно начать бесплатно?",a:c[12]}]
+  };
+  const faq: LandingCmsFaqItem[]=cms.faq?.length && JSON.stringify(cms.faq)!==JSON.stringify(DEFAULT_FAQ)?cms.faq:localizedFaq[lang];
   const verifiedTestimonials = (cms.testimonials || []).filter((r) => r.quote && r.name);
   const popularIx = plans.findIndex((p) => p.slug === "pro" || p.slug === "standart" || p.slug === "premium");
   const popularPlanIndex = popularIx >= 0 ? popularIx : plans.length > 1 ? 1 : 0;
@@ -295,7 +305,7 @@ export default function LandingPage() {
     <div className="min-h-screen bg-[var(--mg-paper)] text-[var(--mg-ink)] antialiased">
       <header className="sticky top-0 z-50 bg-[var(--mg-paper)]/90 backdrop-blur-xl">
         <div className="mx-auto flex h-[76px] max-w-[1230px] items-center justify-between gap-4 px-4 sm:h-[88px] sm:px-6 lg:px-8">
-          <Link to="/" className="flex min-w-0 items-center gap-2.5" aria-label={`${brand} ana səhifə`}>
+          <Link reloadDocument to={home(lang)} className="flex min-w-0 items-center gap-2.5" aria-label={`${brand} ana səhifə`}>
             <BrandMark className="h-9 w-9 shrink-0 rounded-[14px] sm:h-10 sm:w-10" />
             <BrandWordmark className="hidden text-[1.2rem] font-extrabold tracking-tight min-[380px]:inline sm:text-[1.35rem]" ink />
           </Link>
@@ -318,12 +328,12 @@ export default function LandingPage() {
               <option value="ru">RU</option>
               <option value="tr">TR</option>
             </select>
-            <Link to="/panel" className="hidden text-sm font-bold md:inline-flex">
+            <Link reloadDocument to="/panel" className="hidden text-sm font-bold md:inline-flex">
               {t("restaurant_staff_login")}
             </Link>
             {sec("navRegisterLink") ? (
-              <Link
-                to="/register"
+              <Link reloadDocument
+                to={signup}
                 className="inline-flex min-h-11 max-w-[46vw] items-center gap-1 truncate rounded-[13px] bg-[var(--mg-ink)] px-3 text-xs font-extrabold text-white sm:min-h-12 sm:max-w-none sm:px-4 sm:text-sm"
               >
                 {tc("cta_primary")}
@@ -364,7 +374,7 @@ export default function LandingPage() {
                 <option value="ru">Русский</option>
                 <option value="tr">Türkçe</option>
               </select>
-              <Link
+              <Link reloadDocument
                 to="/panel"
                 className="flex min-h-12 flex-1 items-center justify-center rounded-xl bg-[var(--mg-paper)] font-semibold"
                 onClick={() => setMobileNavOpen(false)}
@@ -391,8 +401,8 @@ export default function LandingPage() {
                   </h1>
                   <p className="mt-5 max-w-[530px] text-base leading-relaxed text-[#c4d6d4]">{tc("hero_sub")}</p>
                   <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-                    <Link
-                      to="/register"
+                    <Link reloadDocument
+                to={signup}
                       className="inline-flex min-h-12 items-center justify-center gap-2 rounded-[13px] bg-[#19d6a3] px-6 text-base font-extrabold text-[var(--mg-ink)]"
                     >
                       {tc("cta_primary")} <ArrowRight size={16} />
@@ -413,7 +423,21 @@ export default function LandingPage() {
             </div>
           </section>
         ) : null}
-
+      {sec("hero") && <section id="site" className="mx-auto grid max-w-[1230px] items-center gap-7 px-4 py-10 sm:px-6 lg:grid-cols-2 lg:gap-16 lg:px-8">
+        <div>
+          <p className="mb-3 text-sm font-bold text-emerald-800">MenuGo • Web + QR</p>
+          <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">{c[4]}</h2>
+          <div className="mt-6 rounded-2xl bg-[#e8f8f2] p-5 text-[#0a3731]">
+            <p className="font-bold">{c[6]}</p>
+            <p className="my-2 break-all font-mono text-sm">menyu.restoran.az → menugo.az/r/sahil-bistro</p>
+            <p className="text-sm leading-6">{c[7]}</p>
+          </div>
+        </div>
+        <div className="min-w-0 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+          <SiteDesigner lang={lang} value={site} onChange={saveDraft} max={plans.find(p=>p.slug==="free")?.max_templates}/>
+          <Link reloadDocument to={signup} className="mt-4 flex min-h-12 items-center justify-center rounded-xl bg-[#0a2227] px-3 text-center font-bold text-white">{c[2]} →</Link>
+        </div>
+      </section>}
         {sec("howItWorks") ? (
           <section id="how" className="scroll-mt-24 px-4 py-16 sm:px-6 sm:py-24 lg:px-8">
             <div className="mx-auto max-w-[1230px]">
@@ -571,7 +595,7 @@ export default function LandingPage() {
                       >
                         <h3 className="text-2xl font-bold">{p.name}</h3>
                         <p className="mt-4 text-4xl font-semibold">
-                          ₼{Number(p.price_monthly).toFixed(0)}
+                          ₼{Number(p.price_monthly).toLocaleString(lang,{maximumFractionDigits:2})}
                           <span className={cn("text-base font-normal", popular ? "text-[#b9d2c8]" : "text-[var(--mg-muted)]")}>
                             {t("plan_price_month_suffix")}
                           </span>
@@ -582,8 +606,8 @@ export default function LandingPage() {
                           <li>{t("plan_max_templates")}: {lim(Number(p.max_templates))}</li>
                           <li>WhatsApp: {p.whatsapp_order_enabled ? t("landing_comparison_us_order") : "—"}</li>
                         </ul>
-                        <Link
-                          to="/register"
+                        <Link reloadDocument
+                    to={signup+"&plan="+encodeURIComponent(p.slug)}
                           className={cn(
                             "mt-8 inline-flex min-h-12 items-center justify-center rounded-[13px] text-sm font-extrabold",
                             popular ? "bg-[#19d6a3] text-[var(--mg-ink)]" : "bg-[var(--mg-ink)] text-white"
@@ -642,8 +666,8 @@ export default function LandingPage() {
               <h2 className="max-w-[660px] text-[clamp(1.7rem,3vw,2.2rem)] font-semibold leading-tight">
                 {tc("final_cta_title")}
               </h2>
-              <Link
-                to="/register"
+              <Link reloadDocument
+                to={signup}
                 className="inline-flex min-h-12 items-center gap-2 rounded-[13px] bg-[#19d6a3] px-6 text-sm font-extrabold text-[var(--mg-ink)]"
               >
                 {tc("cta_primary")} <ArrowRight size={16} />
@@ -665,14 +689,16 @@ export default function LandingPage() {
               info@menugo.az
             </a>
           </div>
+          <nav className="mx-auto mt-6 flex max-w-[1230px] flex-wrap gap-x-5 gap-y-3 text-sm">{Object.entries(guides).map(([path,[name]])=><a key={path} href={"/"+path} hrefLang="az" className="hover:underline">{name}</a>)}</nav>
           <p className="mx-auto mt-6 max-w-[1230px] text-xs text-[var(--mg-muted)]">© 2026 {brand}</p>
         </footer>
       ) : null}
 
-      {sec("stickyBar") ? (
+      {support && <a target="_blank" rel="noopener noreferrer" href={"https://wa.me/"+support} className="fixed bottom-24 right-4 z-30 rounded-full bg-emerald-800 px-4 py-3 font-semibold text-white shadow-lg sm:bottom-6">WhatsApp ↗</a>}
+      {sec("stickyBar") && scrolled ? (
         <div className="fixed bottom-3 left-3 right-3 z-40 rounded-[15px] bg-[var(--mg-ink)] p-1.5 shadow-lg sm:hidden">
-          <Link
-            to="/register"
+          <Link reloadDocument
+                to={signup}
             className="flex min-h-12 items-center justify-center rounded-[11px] bg-[#19d6a3] text-sm font-extrabold text-[var(--mg-ink)]"
           >
             {tc("sticky_bar")}

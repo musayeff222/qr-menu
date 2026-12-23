@@ -1,3 +1,9 @@
+import { paths,renderPage,sitemap,domainMap } from "./sitePages.js";
+import { demoTranslations } from "./demoTranslations.js";
+import { validPhone, mapPoint, whatsappDigits } from "./orderContact.js";
+import { recordOrder } from "./orderStore.js";
+import { bakuTime, parseSchedule, restaurantAcceptsOrders } from "./businessHours.js";
+import { effectivePlan, expiredAt } from "./subscriptions.js";
 import express from "express";
 import path from "path";
 import fs from "fs";
@@ -6,7 +12,8 @@ import { randomBytes } from "crypto";
 import multer from "multer";
 import QRCode from "qrcode";
 import { db, initDatabase, getUiTranslationsForApi, getDbDriver, hasMenuAppearanceColumn, getSchemaHealth } from "./database.js";
-import { templateSelectionError } from "./planTemplatePolicy.js";
+import { siteSlug } from "./siteCopy.js";
+import { MENU_TEMPLATE_IDS_ORDERED, templateSelectionError } from "./planTemplatePolicy.js";
 import { sanitizeMenuAppearanceJson } from "./menuAppearance.js";
 import { DEMO_AZ_SLUG, DEMO_QR_PUBLIC_SLUG } from "./demoConstants.js";
 import { seedDemoAzMenu } from "./demoMenuSeed.js";
@@ -222,19 +229,9 @@ type PlanRow = {
 async function getRestaurantWithPlan(restaurantId: number) {
   const restaurant = await db("restaurants").where({ id: restaurantId }).first();
   if (!restaurant) return { restaurant: null as any, plan: null as PlanRow | null };
-  let plan: PlanRow | undefined;
-  if (restaurant.subscription_plan_id) {
-    plan = (await db("subscription_plans")
-      .where({ id: restaurant.subscription_plan_id, is_active: true })
-      .first()) as PlanRow | undefined;
-  }
-  if (!plan) {
-    plan = (await db("subscription_plans").where({ slug: "free", is_active: true }).first()) as
-      | PlanRow
-      | undefined;
-  }
-  let merged = plan ?? null;
-  if (merged && restaurant?.subscription_overrides) {
+  const { plan, allowOverrides } = await effectivePlan(db, restaurant);
+  let merged: PlanRow = plan;
+  if (allowOverrides && restaurant.subscription_overrides) {
     const ov = safeJsonParse<Record<string, unknown>>(String(restaurant.subscription_overrides), {});
     const pickNum = (k: keyof PlanRow): number => {
       if (ov[k] != null && !Number.isNaN(Number(ov[k]))) return Number(ov[k]);
@@ -262,43 +259,13 @@ async function countWhere(table: string, w: Record<string, unknown>) {
 
 async function bumpAnalyticsMetric(metric: string) {
   const day = new Date().toISOString().slice(0, 10);
-  const existing = await db("analytics_daily").where({ day, metric }).first();
-  if (existing) {
-    await db("analytics_daily")
-      .where({ day, metric })
-      .update({ value: Number((existing as { value?: number }).value ?? 0) + 1 });
-  } else {
-    await db("analytics_daily").insert({ day, metric, value: 1 });
-  }
+  await db("analytics_daily").insert({day,metric,value:1}).onConflict(["day","metric"]).merge({value:db.raw("?? + 1",["value"])});
 }
-
-const DAY_KEYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
+function track(metric:string){void bumpAnalyticsMetric(metric).catch(()=>{});}
+function templateCount(n:number){return n<0?MENU_TEMPLATE_IDS_ORDERED.length:Math.min(n,MENU_TEMPLATE_IDS_ORDERED.length)}
 
 function ordersAllowedForRestaurant(r: Record<string, unknown>): boolean {
-  if (!asBool(r.strict_opening_hours)) return true;
-  const raw = (r.opening_hours as string) || "";
-  if (!raw.trim()) return true;
-  let parsed: { slots?: Record<string, Array<{ open: string; close: string }>> };
-  try {
-    parsed = JSON.parse(raw) as { slots?: Record<string, Array<{ open: string; close: string }>> };
-  } catch {
-    return true;
-  }
-  const slots = parsed.slots;
-  if (!slots || typeof slots !== "object") return true;
-  const key = DAY_KEYS[new Date().getDay()];
-  const daySlots = slots[key];
-  if (!daySlots || daySlots.length === 0) return false;
-  const n = new Date().getHours() * 60 + new Date().getMinutes();
-  for (const slot of daySlots) {
-    const [oh, om] = String(slot.open).split(":").map((x) => Number(x));
-    const [ch, cm] = String(slot.close).split(":").map((x) => Number(x));
-    if (Number.isNaN(oh) || Number.isNaN(om) || Number.isNaN(ch) || Number.isNaN(cm)) continue;
-    const a = oh * 60 + om;
-    const b = ch * 60 + cm;
-    if (a <= n && n <= b) return true;
-  }
-  return false;
+  return restaurantAcceptsOrders(String(r.opening_hours || ""), asBool(r.strict_opening_hours));
 }
 
 function isProductActiveNow(product: Record<string, unknown>): boolean {
@@ -309,8 +276,7 @@ function isProductActiveNow(product: Record<string, unknown>): boolean {
   const [fh, fm] = from.split(":").map((x) => Number(x));
   const [th, tm] = to.split(":").map((x) => Number(x));
   if ([fh, fm, th, tm].some((x) => Number.isNaN(x))) return true;
-  const now = new Date();
-  const cur = now.getHours() * 60 + now.getMinutes();
+  const cur = bakuTime().minute;
   const start = fh * 60 + fm;
   const end = th * 60 + tm;
   if (start <= end) return cur >= start && cur <= end;
@@ -451,6 +417,7 @@ function publicRestaurantDto(
     opening_hours: pick("opening_hours"),
     strict_opening_hours: pick("strict_opening_hours"),
     menu_appearance_json: pick("menu_appearance_json"),
+    use_primary_fallback: !hasMenuAppearanceColumn(),
   };
 }
 
@@ -526,7 +493,7 @@ async function startServer() {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("X-Frame-Options", "SAMEORIGIN");
     res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
-    res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+    res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=(self)");
     next();
   });
 
@@ -542,7 +509,12 @@ async function startServer() {
 
   app.post("/api/public/analytics/ping", async (req, res) => {
     try {
-      const p = String(req.body?.path ?? "/").slice(0, 120);
+    const p = String(req.body?.path ?? "/").split(/[?#]/)[0].slice(0,55);
+    if(req.body?.event==="signup_start" || req.body?.event==="qr_download"){
+      await bumpAnalyticsMetric(req.body.event);
+      return res.json({ok:true});
+    }
+    if(p==="/" && /^(google|facebook|instagram|tiktok|whatsapp)$/i.test(req.body?.source)) track("source:"+String(req.body.source).toLowerCase());
       const metric = p === "/" || p === "" ? "landing_hit" : `page:${p}`;
       await bumpAnalyticsMetric(metric);
       res.json({ ok: true });
@@ -620,7 +592,9 @@ async function startServer() {
       for (const r of rows as { key: string; value: string }[]) {
         map[r.key] = r.value;
       }
-      res.json(map);
+      const support=process.env.MENUGO_SUPPORT_WHATSAPP || "";
+    if(/^[1-9]\d{7,14}$/.test(support)) map.support_whatsapp=support;
+    res.json(map);
     } catch (e) {
       res.status(500).json({ error: "Failed to load settings" });
     }
@@ -650,7 +624,7 @@ async function startServer() {
         .where({ is_active: true })
         .orderBy("sort_order", "asc")
         .select("*");
-      res.json(rows);
+      res.json(rows.map(p=>({...p,max_templates:templateCount(Number(p.max_templates))})));
     } catch (e) {
       res.status(500).json({ error: "Failed to load plans" });
     }
@@ -665,13 +639,19 @@ async function startServer() {
       res.status(400).json({ error: "Ad soyad, login, parol və telefon tələb olunur" });
       return;
     }
+    if (!validPhone(phone)) return res.status(400).json({ error: "Invalid phone" });
     const uname = String(username).toLowerCase().trim().slice(0, 64);
     const takenUser = await db("restaurant_users").where({ username: uname }).first();
     if (takenUser) {
       res.status(400).json({ error: "Bu login artıq götürülüb" });
       return;
     }
-    let slugBase = uname.replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "restoran";
+    const siteName = String(req.body.restaurant_name || "").trim().slice(0,120);
+    const design = String(req.body.menu_template || MENU_TEMPLATE_IDS_ORDERED[0]);
+    const color = String(req.body.primary_color || "#0dbe91");
+    const selected = req.body.plan && req.body.plan!=="free" ? await db("subscription_plans").where({slug:String(req.body.plan),is_active:true}).first() : null;
+    if(req.body.plan && req.body.plan!=="free" && !selected) return res.status(400).json({error:"Paket tapılmadı"});
+    const slugBase = siteName ? siteSlug(siteName) : siteSlug(uname);
     let slug = slugBase;
     let n = 0;
     while (await db("restaurants").where({ slug }).first()) {
@@ -680,18 +660,23 @@ async function startServer() {
     }
     const freePlan = await db("subscription_plans").where({ slug: "free" }).first();
     const planId = freePlan?.id ?? null;
-    const wa = String(phone).replace(/\D/g, "");
+    if(siteName && (!MENU_TEMPLATE_IDS_ORDERED.includes(design) || templateSelectionError(design, Number(freePlan?.max_templates ?? -1),false) || !/^#[a-f0-9]{6}$/i.test(color))) return res.status(400).json({error:"Dizayn seçimini yoxlayın"});
+    const wa = whatsappDigits(phone);
     try {
       let newId = 0;
       await db.transaction(async (trx) => {
         const ids = await trx("restaurants").insert({
-          name: "Yeni restoran",
+          name: siteName || "Yeni restoran",
           slug,
           whatsapp_number: wa || null,
           phone: String(phone).slice(0, 64),
-          menu_template: "bistro-rail",
+          menu_template: siteName ? design : "bistro-rail",
+          ...(siteName ? {primary_color:color} : {}),
+          ...(siteName && hasMenuAppearanceColumn() ? {menu_appearance_json:sanitizeMenuAppearanceJson({
+            version:1,activeTemplateId:design,overridesByTemplate:{[design]:{preset:"custom",colors:{...req.body.template_colors,primary:color}}}
+          })} : {}),
           subscription_plan_id: planId,
-          onboarding_completed: false,
+          onboarding_completed: Boolean(siteName),
         });
         newId = Number(Array.isArray(ids) ? ids[0] : ids);
         await trx("restaurant_users").insert({
@@ -700,20 +685,20 @@ async function startServer() {
           password: await storePassword(String(password)),
           full_name: String(full_name).slice(0, 200),
         });
+        if(selected) await trx("plan_upgrade_requests").insert({restaurant_id:newId,subscription_plan_id:selected.id,status:"pending"});
+        if (req.body.seed_demo === true) {
+          const setting = await trx("settings").where({ key: "seed_demo_on_create" }).first();
+          if (setting?.value !== "false") {
+            const maxC = Number(freePlan?.max_categories ?? 6);
+            const maxP = Number(freePlan?.max_products ?? 30);
+            await seedDemoAzMenu(trx, newId, {
+              maxCategories: maxC < 0 ? 2 : Math.min(2, Math.max(0, maxC - 1)),
+              maxProducts: maxP < 0 ? 8 : Math.min(8, Math.max(0, maxP - 1)),
+            });
+          }
+        }
       });
-      const seedRow = await db("settings").where({ key: "seed_demo_on_create" }).first();
-      const defaultSeed = (seedRow as { value?: string } | undefined)?.value !== "false";
-      if (defaultSeed && newId) {
-        const pl = planId
-          ? await db("subscription_plans").where({ id: planId }).first()
-          : await db("subscription_plans").where({ slug: "free" }).first();
-        const mc = pl ? Number(pl.max_categories) : 5;
-        const mp = pl ? Number(pl.max_products) : 20;
-        await seedDemoAzMenu(db, newId, {
-          maxCategories: mc < 0 ? undefined : mc,
-          maxProducts: mp < 0 ? undefined : mp,
-        });
-      }
+      track("signup_complete");
       res.json({ success: true, restaurantId: newId, slug });
     } catch (e) {
       console.error(e);
@@ -908,6 +893,9 @@ async function startServer() {
       patch.social_facebook_visible = social_facebook_visible;
     if (typeof logo_url === "string") patch.logo_url = logo_url;
     if (typeof cover_image_url === "string") patch.cover_image_url = cover_image_url;
+    if (strict_opening_hours === true && typeof opening_hours === "string" && !parseSchedule(opening_hours)) {
+      return res.status(400).json({ error: "Invalid opening hours" });
+    }
     if (typeof opening_hours === "string") patch.opening_hours = opening_hours;
     if (typeof strict_opening_hours === "boolean")
       patch.strict_opening_hours = strict_opening_hours;
@@ -1010,6 +998,9 @@ async function startServer() {
       patch.social_facebook_visible = social_facebook_visible;
     if (typeof logo_url === "string") patch.logo_url = logo_url;
     if (typeof cover_image_url === "string") patch.cover_image_url = cover_image_url;
+    if (strict_opening_hours === true && typeof opening_hours === "string" && !parseSchedule(opening_hours)) {
+      return res.status(400).json({ error: "Invalid opening hours" });
+    }
     if (typeof opening_hours === "string") patch.opening_hours = opening_hours;
     if (typeof strict_opening_hours === "boolean")
       patch.strict_opening_hours = strict_opening_hours;
@@ -1298,10 +1289,9 @@ async function startServer() {
       patch.subscription_plan_id = pid;
     }
     if (subscription_ends_at !== undefined) {
-      patch.subscription_ends_at =
-        subscription_ends_at === null || subscription_ends_at === ""
-          ? null
-          : new Date(String(subscription_ends_at)).toISOString();
+      const end = subscription_ends_at ? new Date(String(subscription_ends_at)) : null;
+      if (end && !Number.isFinite(end.getTime())) return res.status(400).json({ error: "Invalid expiry" });
+      patch.subscription_ends_at = getDbDriver() === "mysql" ? end : end?.toISOString() ?? null;
     }
     if (subscription_overrides !== undefined) {
       if (subscription_overrides === null || subscription_overrides === "") {
@@ -1382,8 +1372,8 @@ async function startServer() {
         const mc = pl ? Number(pl.max_categories) : 5;
         const mp = pl ? Number(pl.max_products) : 20;
         await seedDemoAzMenu(db, newId, {
-          maxCategories: mc < 0 ? undefined : mc,
-          maxProducts: mp < 0 ? undefined : mp,
+          maxCategories: mc < 0 ? undefined : Math.max(0, mc - 1),
+          maxProducts: mp < 0 ? undefined : Math.max(0, mp - 1),
         });
       }
 
@@ -1444,17 +1434,17 @@ async function startServer() {
 
     const parsedCategories = categories.map((cat) => ({
       ...cat,
-      translations: safeJsonParse(cat.translations as string, {}),
+      translations: { ...(restaurant.slug === DEMO_AZ_SLUG ? demoTranslations[cat.name] : {}), ...safeJsonParse(cat.translations as string, {}) },
     }));
 
     const parsedProductsAll = await attachVariantsToProducts(
       products.map((prod) => ({
         ...prod,
-        translations: safeJsonParse(prod.translations as string, {}),
+        translations: { ...(restaurant.slug === DEMO_AZ_SLUG ? demoTranslations[prod.name] : {}), ...safeJsonParse(prod.translations as string, {}) },
       }))
     );
     const parsedProducts = parsedProductsAll
-      .filter((prod) => isProductActiveNow(prod))
+      .filter(isProductOrderable)
       .map((prod) => withResolvedImages(prod as Record<string, unknown>, req, ["image_url"]));
 
     const skipScan = String(req.query.preview) === "true";
@@ -1562,31 +1552,32 @@ async function startServer() {
     if (!deviceId || !customerName || !customerPhone) {
       return res.status(400).json({ error: "Missing required fields" });
     }
+    if (!validPhone(body.customer_phone)) return res.status(400).json({ error: "Invalid phone" });
+    const orderSource = String(body.order_source || "web");
+    if (orderSource !== "web" && orderSource !== "whatsapp") return res.status(400).json({ error: "Invalid order source" });
+    if (orderSource === "whatsapp") {
+      const { plan } = await getRestaurantWithPlan(restaurant.id);
+      if (!asBool(plan?.whatsapp_order_enabled) || !String(restaurant.whatsapp_number || "").replace(/\D/g, "")) {
+        return res.status(403).json({ error: "WhatsApp unavailable" });
+      }
+    }
+    const retryKey = String(body.request_id ?? "");
+    if (retryKey && !/^[a-zA-Z0-9-]{16,100}$/.test(retryKey)) return res.status(400).json({ error: "Invalid request ID" });
     const priced = await quoteGuestCart(Number(restaurant.id), body.cart);
     if (priced.ok === false) {
       return res.status(400).json({ error: priced.error });
     }
     const orderType = String(body.order_type || "pickup");
     const paymentMethod = String(body.payment_method || "cash");
-    const orderSource = String(body.order_source || "web");
-    const addressText = String(body.address_text || "");
-    const geoUrl = String(body.geo_url || "");
+    if (!["pickup", "delivery"].includes(orderType) || !["cash", "card"].includes(paymentMethod))
+      return res.status(400).json({ error: "Invalid delivery or payment method" });
+    const addressText = orderType === "delivery" ? String(body.address_text || "").trim() : "";
+    const geoUrl = orderType === "delivery" ? String(body.geo_url || "").trim() : "";
+    if ((geoUrl && !mapPoint(geoUrl)) || (orderType === "delivery" && !addressText && !geoUrl))
+      return res.status(400).json({ error: "Invalid delivery address" });
     const note = String(body.note || "");
-    const accessNonce = createOrderAccessNonce();
-    const accessExp = orderAccessExpiry();
-    const payload = JSON.stringify({
-      cart: priced.quoted,
-      items: priced.quoted.map((l) => ({ name: l.label, qty: l.qty })),
-      total_amount: priced.total,
-      note,
-      access_nonce: accessNonce,
-      access_exp: accessExp,
-      access_revoked: false,
-    });
-    const ids = await db("menu_orders").insert({
-      restaurant_id: restaurant.id,
-      payload,
-      status: "pending",
+    const saved = await recordOrder(db, {
+      restaurant_id: Number(restaurant.id),
       device_id: deviceId,
       order_type: orderType,
       payment_method: paymentMethod,
@@ -1597,15 +1588,17 @@ async function startServer() {
       geo_url: geoUrl,
       note,
       total_amount: priced.total,
-    });
-    const orderId = Number(Array.isArray(ids) ? ids[0] : ids);
-    await db("order_status_logs").insert({
-      order_id: orderId,
-      restaurant_id: restaurant.id,
-      from_status: null,
-      to_status: "pending",
-      actor: "system",
-    });
+    }, {
+      cart: priced.quoted,
+      items: priced.quoted.map(l => ({ name: l.label, qty: l.qty })),
+      total_amount: priced.total,
+      note,
+      access_nonce: createOrderAccessNonce(),
+      access_exp: orderAccessExpiry(),
+      access_revoked: false,
+    }, retryKey, body);
+    if (!saved) return res.status(409).json({ error: "Order request conflict" });
+    const { id: orderId, nonce: accessNonce, exp: accessExp } = saved;
     const accessToken = issueOrderAccessToken({
       restaurantId: Number(restaurant.id),
       orderId,
@@ -1619,8 +1612,8 @@ async function startServer() {
       access_exp: accessExp,
       order: {
         id: orderId,
-        status: "pending",
-        total_amount: priced.total,
+        status: saved.status,
+        total_amount: saved.total,
       },
       message: "Sifarişiniz qeydə alındı. Ən qısa zamanda sizinlə əlaqə saxlanılacaq",
     });
@@ -1759,7 +1752,7 @@ async function startServer() {
 
     const maxCategories = Number(plan?.max_categories ?? -1);
     const maxProducts = Number(plan?.max_products ?? -1);
-    const maxTemplates = Number(plan?.max_templates ?? -1);
+    const maxTemplates = templateCount(Number(plan?.max_templates ?? -1));
     const usedCategories = parsedCategories.length;
     const usedProducts = parsedProducts.length;
     const usedTemplates = restaurant.menu_template ? 1 : 0;
@@ -1887,6 +1880,7 @@ async function startServer() {
         "r.name as restaurant_name",
         "r.slug as restaurant_slug",
         "r.whatsapp_number",
+        "r.subscription_ends_at",
         "sp.name as plan_name",
         "sp.slug as plan_slug"
       )
@@ -1904,14 +1898,27 @@ async function startServer() {
       return;
     }
     const allowed = ["pending", "processing", "completed", "cancelled"];
-    if (typeof status === "string" && allowed.includes(status)) {
-      await db("plan_upgrade_requests").where({ id: prid }).update({ status });
-    }
-    const rid = Number((row as { restaurant_id: number }).restaurant_id);
-    const pid = Number((row as { subscription_plan_id: number }).subscription_plan_id);
-    if (apply_plan === true && status === "completed") {
-      await db("restaurants").where({ id: rid }).update({ subscription_plan_id: pid });
-    }
+    if (!status || !allowed.includes(status)) return res.status(400).json({ error: "Invalid status" });
+    const rid = Number(row.restaurant_id);
+    const end = req.body.subscription_ends_at ? new Date(String(req.body.subscription_ends_at)) : null;
+    const result = await db.transaction(async trx => {
+      const current = await trx("plan_upgrade_requests").where({ id: prid }).forUpdate().first();
+      if (!current || current.status === "completed") return "Sorğu artıq tamamlanıb";
+      if (apply_plan === true && status === "completed") {
+        const restaurant = await trx("restaurants").where({ id: rid }).forUpdate().first();
+        const expired = expiredAt(restaurant.subscription_ends_at);
+        if ((expired && !end) || (end && expiredAt(end))) return "Yeni bitmə tarixini seçin";
+        await trx("restaurants").where({ id: rid }).update({
+          subscription_plan_id: current.subscription_plan_id,
+          ...(end ? { subscription_ends_at: getDbDriver() === "mysql" ? end : end.toISOString() } : {}),
+          ...(expired ? { subscription_overrides: null } : {}),
+        });
+      }
+      await trx("plan_upgrade_requests").where({ id: prid }).update({ status });
+      return null;
+    });
+    if (result) return res.status(409).json({ error: result });
+    if(apply_plan===true && status==="completed") track("plan_activated");
     const updated = await db("plan_upgrade_requests").where({ id: prid }).first();
     res.json({ success: true, request: updated });
   });
@@ -1921,6 +1928,11 @@ async function startServer() {
     if (!requireRestaurantOrSuper(req, res, id)) return;
     const restaurant = await db("restaurants").where({ id }).first();
     if (!restaurant) return res.status(404).json({ error: "Not found" });
+    const start = Math.floor((Date.now()+14400000)/86400000)*86400000-14400000;
+    const utc = (ms:number)=>new Date(ms).toISOString().slice(0,19).replace("T"," ");
+    const orders = ()=>db("menu_orders").where({restaurant_id:id});
+    const active = await orders().whereNotIn("status",["delivered","cancelled"]).count("* as n").first();
+    const revenue = await orders().where({status:"delivered"}).where("created_at",">=",utc(start)).where("created_at","<",utc(start+86400000)).sum("total_amount as amount").first();
     const scans = await db("scans").where({ restaurant_id: id }).count("* as c").first();
     const topProducts = await db("products")
       .where({ restaurant_id: id })
@@ -1928,6 +1940,7 @@ async function startServer() {
       .limit(5)
       .select("id", "name", "view_count", "price");
     res.json({
+      activeOrders:Number(active?.n || 0), todayRevenue:Number(revenue?.amount || 0),
       scans: Number((scans as { c?: string | number })?.c ?? 0),
       pageViews: Number(restaurant.total_page_views ?? 0),
       topProducts,
@@ -2000,6 +2013,7 @@ async function startServer() {
       active_from: asBool(active_hours_enabled) && typeof active_from === "string" ? active_from : null,
       active_to: asBool(active_hours_enabled) && typeof active_to === "string" ? active_to : null,
     });
+    void countWhere("products",{restaurant_id:rid}).then(n=>{if(n===1) track("first_product")}).catch(()=>{});
     if (Array.isArray(variants) && variants.length > 0) {
       let i = 0;
       for (const v of variants) {
@@ -2066,6 +2080,15 @@ async function startServer() {
       name: row?.name,
       translations: safeJsonParse((row as { translations?: string })?.translations, {}),
     });
+  });
+
+  app.patch("/api/admin/products/:id/availability",async(req,res)=>{
+    const prod=await db("products").where({id:req.params.id}).first();
+    if(!prod) return res.status(404).json({error:"Not found"});
+    if(!requireRestaurantOrSuper(req,res,prod.restaurant_id)) return;
+    if(typeof req.body.is_available!=="boolean") return res.status(400).json({error:"Invalid availability"});
+    await db("products").where({id:prod.id,restaurant_id:prod.restaurant_id}).update({is_available:req.body.is_available});
+    res.json({success:true});
   });
 
   app.put("/api/admin/products/:id", async (req, res) => {
@@ -2646,7 +2669,13 @@ async function startServer() {
   app.get("/api/admin/restaurants/:id/orders", async (req, res) => {
     const id = Number(req.params.id);
     if (!requireRestaurantOrSuper(req, res, id)) return;
-    const rows = await db("menu_orders").where({ restaurant_id: id }).orderBy("id", "desc").limit(100);
+    const q = String(req.query.q || "").trim().slice(0,80).replace(/[%_\\]/g,"");
+    const query = db("menu_orders").where({restaurant_id:id});
+    if(q) query.andWhere(function(){
+      this.where("customer_name","like","%"+q+"%").orWhere("customer_phone","like","%"+q+"%");
+      if(/^#?\d+$/.test(q)) this.orWhere("id", Number(q.replace("#","")));
+    });
+    const rows = await query.orderBy("id","desc").limit(100);
     res.json(
       rows.map((row) => ({
         ...row,
@@ -2673,13 +2702,12 @@ async function startServer() {
       stored.access_revoked = true;
       statusPatch.payload = JSON.stringify(stored);
     }
-    await db("menu_orders").where({ id: orderId }).update(statusPatch);
-    await db("order_status_logs").insert({
-      order_id: orderId,
-      restaurant_id: id,
-      from_status: fromStatus,
-      to_status: nextStatus,
-      actor: s?.kind === "super" ? "super" : "restaurant",
+    await db.transaction(async trx => {
+      await trx("menu_orders").where({ id: orderId }).update(statusPatch);
+      await trx("order_status_logs").insert({
+        order_id: orderId, restaurant_id: id, from_status: fromStatus, to_status: nextStatus,
+        actor: s?.kind === "super" ? "super" : "restaurant",
+      });
     });
     res.json({ success: true });
   });
@@ -2695,17 +2723,42 @@ async function startServer() {
       process.exit(1);
     }
     console.log(`Mode: production static (dist/) | NODE_ENV=${process.env.NODE_ENV ?? "(unset)"}`);
-    app.use(express.static(distPath));
-    app.get(/^(?!\/api\/)(?!\/uploads\/).*/, (_req, res) => {
-      res.sendFile(indexHtml);
+    const shell=fs.readFileSync(indexHtml,"utf8");
+    const domains=domainMap(process.env.RESTAURANT_DOMAINS_JSON || "");
+    app.get("/sitemap.xml",(_req,res)=>res.type("application/xml").send(sitemap));
+    app.get([...paths,"/r/:slug","/menu/:slug"],async (req,res)=>{
+      const page=req.path.replace(/\/$/,"")||"/";
+      const hostId=page==="/"?domains.get((req.headers.host||"").split(":")[0].toLowerCase()):undefined;
+      const slug=(req.params as {slug?:string}).slug;
+      if(hostId || slug){
+        const row=await db("restaurants").select("id","name","slug","is_active").where(hostId?{id:hostId}:{slug}).first();
+        if(!row || !row.is_active) {
+          res.setHeader("X-Robots-Tag","noindex");
+          return res.status(404).type("text").send("Restoran tapılmadı.");
+        }
+        return res.send(renderPage(shell,page,row,!!(req.query.preview||req.query.studioPreview)));
+      }
+      const settings=page==="/"||page.length===3?await db("settings").where({key:"landing_cms"}).first():null;
+      const cms=safeJsonParse(settings?.value || "{}",{} as {copy?:Record<string,string>});
+      res.send(renderPage(shell,page,undefined,false,cms?.copy||{}));
+    });
+    app.get("/index.html",(_req,res)=>res.redirect(301,"/"));
+    app.use(express.static(distPath,{index:false}));
+    app.get(/^(?!\/api\/)(?!\/uploads\/).*/, (req, res) => {
+      res.send(renderPage(shell,req.path,undefined,true));
     });
   } else {
     console.log("Mode: development (Vite)");
     try {
       const { createServer: createViteServer } = await import("vite");
       const vite = await createViteServer({
+        configLoader: "native",
         server: { middlewareMode: true },
         appType: "spa",
+      });
+      app.get(paths.filter(p=>p.length>3),(req,res)=>{
+        const html=fs.readFileSync(path.join(process.cwd(),"index.html"),"utf8");
+        res.send(renderPage(html,req.path.replace(/\/$/,"")));
       });
       app.use(vite.middlewares);
       console.log("Vite middleware attached.");

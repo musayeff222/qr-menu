@@ -1,3 +1,4 @@
+import { localDateTime } from "../lib/localDateTime";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Routes,
@@ -136,9 +137,34 @@ function AdminLayoutShell() {
   const loc = useLocation();
   const settingsPaths =
     loc.pathname.startsWith("/admin/settings") || loc.pathname.startsWith("/admin/website");
-  const [collapsed, setCollapsed] = useState(() =>
+  const [mobile, setMobile] = useState(() => window.matchMedia("(max-width: 767px)").matches);
+  const [drawer, setDrawer] = useState(false);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 767px)");
+    const update = () => { setMobile(query.matches); setDrawer(false); };
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  useEffect(() => { setDrawer(false); }, [loc.pathname]);
+  useEffect(() => {
+    if (!drawer) return;
+    const old = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    closeRef.current?.focus();
+    const exit = (e: KeyboardEvent) => { if (e.key === "Escape") setDrawer(false); };
+    window.addEventListener("keydown", exit);
+    return () => {
+      document.body.style.overflow = old;
+      window.removeEventListener("keydown", exit);
+      toggleRef.current?.focus();
+    };
+  }, [drawer]);
+  const [desktopCollapsed, setCollapsed] = useState(() =>
     localStorage.getItem("adminSidebarCollapsed") === "1"
   );
+  const collapsed = !mobile && desktopCollapsed;
   const [dark, setDark] = useState(() =>
     localStorage.getItem("adminTheme") === "dark"
   );
@@ -191,10 +217,13 @@ function AdminLayoutShell() {
         dark ? "bg-slate-950 text-slate-100" : "bg-gray-50 text-gray-900"
       )}
     >
-      <aside
+      {mobile && drawer && <div aria-hidden className="fixed inset-0 z-[110] bg-slate-950/50" onClick={() => setDrawer(false)} />}
+      {(!mobile || drawer) && <aside
+        id="admin-navigation"
+        onClick={event => { if (mobile && (event.target as Element).closest("a")) setDrawer(false); }}
         className={cn(
           "shrink-0 border-r dark:border-slate-800 flex flex-col transition-[width] duration-300 ease-out",
-          collapsed ? "w-[72px]" : "w-64",
+          mobile ? "fixed inset-y-0 left-0 z-[120] h-dvh w-72 max-w-[90vw] shadow-xl" : collapsed ? "w-[72px]" : "w-64",
           dark ? "bg-slate-900" : "bg-white"
         )}
       >
@@ -206,8 +235,10 @@ function AdminLayoutShell() {
           )}
           <button
             type="button"
-            aria-label="Daralt"
+            ref={closeRef}
+            aria-label={mobile ? "Menyunu bağla" : collapsed ? "Genişləndir" : "Daralt"}
             onClick={() => {
+              if (mobile) return setDrawer(false);
               const n = !collapsed;
               setCollapsed(n);
               localStorage.setItem("adminSidebarCollapsed", n ? "1" : "0");
@@ -311,8 +342,14 @@ function AdminLayoutShell() {
             <LogOut size={20} /> {!collapsed && "Çıxış"}
           </button>
         </div>
-      </aside>
-      <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 overflow-y-auto">
+      </aside>}
+      <main inert={mobile && drawer} className="admin-content flex-1 min-w-0 p-3 sm:p-6 lg:p-8 overflow-y-auto">
+        {mobile && <div className="sticky top-0 z-40 -mx-3 mb-4 flex items-center gap-3 border-b bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-950">
+          <button type="button" ref={toggleRef} aria-expanded={drawer} aria-controls="admin-navigation"
+            className="flex min-h-11 items-center gap-2 rounded-xl border px-3 font-semibold dark:border-slate-700"
+            onClick={() => setDrawer(true)}><PanelLeft size={20} /> Menyu</button>
+          <BrandMark className="ml-auto size-8" /><strong>MenuGo</strong>
+        </div>}
         <Outlet />
       </main>
     </div>
@@ -904,7 +941,7 @@ function RestaurantsAdminPage() {
     admin_user: "",
     admin_pass: "",
     plan_id: "",
-    seed_demo: true,
+    seed_demo: false,
   });
 
   const load = () => {
@@ -988,7 +1025,7 @@ function RestaurantsAdminPage() {
         admin_user: "",
         admin_pass: "",
         plan_id: "",
-        seed_demo: true,
+        seed_demo: false,
       });
       setShowCreateForm(false);
       load();
@@ -1185,14 +1222,14 @@ function RestaurantsAdminPage() {
                     className="text-xs p-1.5 border rounded-lg dark:bg-slate-800 w-full max-w-[11.5rem]"
                     defaultValue={
                       r.subscription_ends_at
-                        ? new Date(r.subscription_ends_at).toISOString().slice(0, 16)
+                        ? localDateTime(r.subscription_ends_at)
                         : ""
                     }
                     onBlur={async (e) => {
                       const v = e.target.value;
                       const iso = v ? new Date(v).toISOString() : null;
                       const cur = r.subscription_ends_at
-                        ? new Date(r.subscription_ends_at).toISOString().slice(0, 16)
+                        ? localDateTime(r.subscription_ends_at)
                         : "";
                       if (v === cur) return;
                       const res = await fetch(`/api/admin/restaurants/${r.id}`, {
@@ -1384,7 +1421,15 @@ function StatisticsPage() {
           ))}
         </div>
       </div>
-
+      <section className="space-y-3">
+        <h2 className="text-lg font-semibold">Sayt və qeydiyyat · son {range} gün</h2>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+          {Object.entries({demo_link_hit:"Demo baxışı",signup_start:"Qeydiyyat səhifəsi",signup_complete:"Yeni hesab",first_product:"İlk məhsul",qr_download:"QR yükləmə",plan_activated:"Paket təsdiqi"}).map(([metric,label])=>
+            <div key={metric} className="rounded-xl border border-slate-200 p-4 dark:border-slate-700"><p className="text-sm">{label}</p><strong className="text-2xl">{daily.filter(r=>r.metric===metric).reduce((n,r)=>n+Number(r.value),0)}</strong></div>)}
+        </div>
+        <p className="text-xs">Göstəricilər hadisə sayıdır. Təkrar baxış və yükləmələr də sayılır.</p>
+        <div className="flex flex-wrap gap-3 text-sm">{["google","facebook","instagram","tiktok","whatsapp"].map(src=><span key={src}>UTM · {src} ({daily.filter(r=>r.metric==="source:"+src).reduce((n,r)=>n+Number(r.value),0)})</span>)}</div>
+      </section>
       <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4">
         {[
           { label: "Ümumi QR skan", val: dash.totalScans, sub: "Bütün zamanlar (DB)" },
@@ -2087,6 +2132,7 @@ function SettingsPage() {
 
 function PlanRequestsPage() {
   const [rows, setRows] = React.useState<any[]>([]);
+  const [ends, setEnds] = React.useState<Record<number, string>>({});
   const [includeHistory, setIncludeHistory] = React.useState(false);
 
   const load = () =>
@@ -2141,6 +2187,12 @@ function PlanRequestsPage() {
               <p className="text-xs text-gray-500">
                 Tarix: {r.created_at ? new Date(r.created_at).toLocaleString() : "—"}
               </p>
+              {r.status !== "completed" && <label className="flex flex-wrap items-center gap-2 text-sm">
+                Planın bitmə tarixi
+                <input type="datetime-local" className="rounded border bg-transparent px-2 py-1"
+                  value={ends[r.id] ?? (r.subscription_ends_at ? localDateTime(r.subscription_ends_at) : "")}
+                  onChange={e => setEnds({ ...ends, [r.id]: e.target.value })} />
+              </label>}
               <div className="flex flex-wrap gap-2 pt-2">
                 {r.whatsapp_number ? (
                   <a
@@ -2152,7 +2204,7 @@ function PlanRequestsPage() {
                     WhatsApp
                   </a>
                 ) : null}
-                <Button
+                <Button disabled={r.status === "completed"}
                   type="button"
                   className="rounded-xl bg-gray-100 dark:bg-slate-800"
                   onClick={async () => {
@@ -2166,15 +2218,18 @@ function PlanRequestsPage() {
                 >
                   İcradadır
                 </Button>
-                <Button
+                <Button disabled={r.status === "completed"}
                   type="button"
                   className="rounded-xl bg-[var(--mg-brand)] text-white hover:bg-[var(--mg-brand-strong)]"
                   onClick={async () => {
-                    await fetch(`/api/admin/plan-requests/${r.id}`, {
+                    const chosen = ends[r.id];
+                    const response = await fetch(`/api/admin/plan-requests/${r.id}`, {
                       method: "PATCH",
                       headers: authSuperHeaders(),
-                      body: JSON.stringify({ status: "completed", apply_plan: true }),
+                      body: JSON.stringify({ status: "completed", apply_plan: true,
+                        subscription_ends_at: chosen ? new Date(chosen).toISOString() : undefined }),
                     });
+                    if (!response.ok) return alert((await response.json()).error);
                     load();
                   }}
                 >

@@ -55,7 +55,7 @@ test("HMAC v2 token is bound to order, restaurant, device, nonce", () => {
   assert.equal(parsed!.orderId, 9);
   assert.equal(parsed!.restaurantId, 1);
   assert.equal(parsed!.deviceId, "device-a");
-  assert.equal(parseOrderAccessToken(a.slice(0, -2) + "ff"), null);
+  assert.equal(parseOrderAccessToken(a.slice(0, -1) + (a.endsWith("0") ? "1" : "0")), null);
   const b = issueOrderAccessToken({
     restaurantId: 2,
     orderId: 9,
@@ -85,7 +85,7 @@ test("studio preview ticket is HMAC-bound to restaurant and expires", () => {
   assert.equal(isValidStudioPreviewTicket(ticket, { id: 7, slug: "demo-az" }), true);
   assert.equal(isValidStudioPreviewTicket(ticket, { id: 8, slug: "demo-az" }), false);
   assert.equal(isValidStudioPreviewTicket(ticket, { id: 7, slug: "other" }), false);
-  assert.equal(parseStudioPreviewTicket(ticket.slice(0, -2) + "ff"), null);
+  assert.equal(parseStudioPreviewTicket(ticket.slice(0, -1) + (ticket.endsWith("0") ? "1" : "0")), null);
   const expired = issueStudioPreviewTicket({
     restaurantId: 7,
     slug: "demo-az",

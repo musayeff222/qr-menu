@@ -13,23 +13,12 @@ import {
 } from "../../shared/primitives";
 import { useSkinModel } from "../../shared/useSkinModel";
 
-const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
+import { bakuTime, parseSchedule } from "../../../../businessHours";
 
-function todayHours(raw: string): string {
-  if (!raw.trim()) return "";
-  try {
-    const parsed = JSON.parse(raw) as {
-      slots?: Record<string, Array<{ open?: string; close?: string }>>;
-    };
-    const slots = parsed.slots?.[DAYS[new Date().getDay()]];
-    if (!slots?.length) return "";
-    return slots
-      .filter((s) => s.open && s.close)
-      .map((s) => `${s.open}–${s.close}`)
-      .join(", ");
-  } catch {
-    return raw.length < 80 ? raw : "";
-  }
+function todayHours(raw: string) {
+  const slots = parseSchedule(raw);
+  if (!slots) return raw.length < 80 ? raw : "";
+  return (slots[bakuTime().day] || []).map(s => s.open + "–" + s.close).join(", ");
 }
 
 export default function Skin(props: GuestSkinProps) {
@@ -41,12 +30,12 @@ export default function Skin(props: GuestSkinProps) {
     <SkinChrome m={m}>
       <div className="skin-fastfood-pro mx-auto min-h-dvh max-w-lg bg-[var(--mt-bg)] pb-28">
         <header className="relative px-4 pb-6 pt-5">
-          <div className="absolute right-4 top-4 z-10">
+          <div className="absolute right-6 top-7 z-10 rounded-lg bg-white text-slate-900">
             <LangSelect value={m.currentLang} onChange={m.setCurrentLang} />
           </div>
           <div className="overflow-hidden rounded-[1.6rem] bg-[var(--mt-surface)] shadow-sm">
-            <div className="relative h-44 sm:h-52">
-              <FallbackImg src={m.cover} alt="" className="h-full w-full object-cover" priority />
+            <div className="relative h-44 sm:h-52 bg-gradient-to-br from-amber-400 via-orange-500 to-red-800">
+              {m.cover && <FallbackImg src={m.cover} alt="" className="h-full w-full object-cover" priority />}
               <div className="absolute inset-0 bg-gradient-to-t from-black/55 to-transparent" />
             </div>
             <div className="relative -mt-10 flex flex-col items-center px-4 pb-5 text-center">
@@ -98,7 +87,7 @@ export default function Skin(props: GuestSkinProps) {
         </header>
 
         <div id="menu-body">
-          <nav className="sticky top-0 z-20 flex gap-1 overflow-x-auto bg-[var(--mt-bg)] px-4 py-2" aria-label="Kateqoriyalar">
+          <nav className="sticky top-0 z-20 flex gap-1 overflow-x-auto bg-[var(--mt-bg)] px-4 py-2" aria-label={m.t("categories")}>
             {m.categories.map((c) => {
               const id = Number(c.id);
               const on = id === Number(m.activeCategory);
@@ -107,7 +96,7 @@ export default function Skin(props: GuestSkinProps) {
                   key={id}
                   type="button"
                   onClick={() => m.setActiveCategory(id)}
-                  className={`whitespace-nowrap rounded-full px-4 py-2 text-sm font-bold ${
+                  className={`min-h-11 whitespace-nowrap rounded-full px-4 py-2 text-sm font-bold ${
                     on ? "bg-[var(--mt-primary)] text-[var(--mt-on-primary)]" : "bg-[var(--mt-surface)]"
                   }`}
                 >
@@ -143,7 +132,7 @@ export default function Skin(props: GuestSkinProps) {
                 <div className="min-w-0 flex-1">
                   <button type="button" className="w-full text-left" onClick={() => m.setDetail(p)}>
                     <div className="flex items-start justify-between gap-2">
-                      <h2 className="font-black leading-tight">{m.productName(p)}</h2>
+                      <h2 className="break-words font-black leading-tight">{m.productName(p)}</h2>
                       {p.is_featured ? (
                         <span className="shrink-0 rounded bg-[var(--mt-secondary)] px-1.5 py-0.5 text-[10px] font-black uppercase">
                           {m.tx("new_badge", "Yeni")}
@@ -154,7 +143,7 @@ export default function Skin(props: GuestSkinProps) {
                       <p className="mt-1 line-clamp-2 text-xs text-[var(--mt-muted)]">{m.productDesc(p)}</p>
                     ) : null}
                   </button>
-                  <div className="mt-2 flex items-center gap-2">
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
                     <PriceTag product={p} className="text-base font-black" />
                     <AddBtn
                       m={m}

@@ -54,7 +54,7 @@ export function displayMinPrice(prod: Record<string, unknown>) {
     .map((x) => Number(x.price))
     .filter((n) => !Number.isNaN(n));
   if (!v.length) return base;
-  return Math.min(base, ...v);
+  return Math.min(...v);
 }
 
 export function useSkinModel(props: GuestSkinProps) {
@@ -110,7 +110,8 @@ export function useSkinModel(props: GuestSkinProps) {
     previewTokens ||
     saved.overridesByTemplate[savedId]?.colors ||
     saved.overridesByTemplate[template.id]?.colors ||
-    meta.defaults;
+    (restaurant.use_primary_fallback && /^#[a-f0-9]{6}$/i.test(String(restaurant.primary_color))
+      ? {...meta.defaults,primary:String(restaurant.primary_color)} : meta.defaults);
   const cssVars = tokensToCssVars(tokens);
   const readable = contrastRatio(tokens.text, tokens.background) >= 3;
 
@@ -122,7 +123,7 @@ export function useSkinModel(props: GuestSkinProps) {
   const [query, setQuery] = useState("");
 
   useEffect(() => {
-    if (menuView === "cart") setCartOpen(true);
+    setCartOpen(menuView === "cart");
   }, [menuView]);
 
   const name = String(restaurant.name || "MenuGo");
@@ -141,7 +142,7 @@ export function useSkinModel(props: GuestSkinProps) {
   const allowRes = planFeatures?.reservation !== false;
   const reservationUrl = String(restaurant.reservation_url || "");
   const openingHours = String(restaurant.opening_hours || "");
-  const canOrder = allowWa && ordersAllowed;
+  const canOrder = ordersAllowed;
 
   const q = query.trim().toLowerCase();
   const matchesQuery = (p: Record<string, unknown>) => {
@@ -200,8 +201,9 @@ export function useSkinModel(props: GuestSkinProps) {
   };
 
   const catName = (c: Record<string, unknown>) => {
-    const tr = c.translations as Record<string, { name?: string }> | undefined;
-    return (tr?.[currentLang]?.name && String(tr[currentLang].name)) || String(c.name || "");
+    const tr = c.translations as Record<string, string | { name?: string }> | undefined;
+    const entry = tr?.[currentLang];
+    return (typeof entry === "string" ? entry : entry?.name) || String(c.name || "");
   };
 
   return {

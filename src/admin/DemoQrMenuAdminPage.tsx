@@ -317,7 +317,7 @@ export default function DemoQrMenuAdminPage() {
                 Müştəri keçidi (paylaş)
               </p>
               <div className="flex flex-wrap gap-2 items-center">
-                <code className="flex-1 min-w-[200px] text-sm bg-gray-100 dark:bg-slate-800 px-3 py-2 rounded-lg break-all">
+                <code className="flex-1 min-w-0 basis-48 text-sm bg-gray-100 dark:bg-slate-800 px-3 py-2 rounded-lg break-all">
                   {rel}
                 </code>
                 <GhostButton type="button" onClick={() => copy(rel)}>
@@ -503,7 +503,7 @@ export default function DemoQrMenuAdminPage() {
               <RefreshCw size={14} /> Yenilə
             </GhostButton>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:grid-cols-4 gap-3">
             {[
               { label: "Ümumi açılış", val: v.totalOpens },
               { label: "Bu gün", val: v.todayOpens },

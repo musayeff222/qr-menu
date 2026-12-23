@@ -18,14 +18,15 @@ export function LangSelect({
   onChange: (l: string) => void;
   className?: string;
 }) {
+  const language = ({az:"Dil",en:"Language",ru:"Язык",tr:"Dil"} as Record<string,string>)[value] || "Dil";
   return (
     <label className={cn("inline-flex items-center", className)}>
-      <span className="sr-only">Dil</span>
+      <span className="sr-only">{language}</span>
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="rounded-lg border border-[color-mix(in_oklab,currentColor_20%,transparent)] bg-transparent px-2 py-1 text-xs font-bold outline-none"
-        aria-label="Dil"
+        className="min-h-10 rounded-lg border border-[color-mix(in_oklab,currentColor_20%,transparent)] bg-transparent px-2 py-1 text-xs font-bold outline-none"
+        aria-label={language}
       >
         <option value="az">AZ</option>
         <option value="en">EN</option>
@@ -49,18 +50,20 @@ export function PriceTag({
   const showFrom = from ?? vars.length > 0;
   return (
     <span className={cn("whitespace-nowrap tabular-nums font-semibold", className)}>
-      {showFrom ? <span className="mr-0.5 hidden font-medium sm:inline">dən </span> : null}
+      {showFrom ? <span className="mr-0.5 font-medium">≥ </span> : null}
       {formatManat(displayMinPrice(product))}
     </span>
   );
 }
 
 export function QtyStepper({
+  t,
   qty,
   onMinus,
   onPlus,
   className,
 }: {
+  t?: (key:string)=>string;
   qty: number;
   onMinus: () => void;
   onPlus: () => void;
@@ -68,11 +71,11 @@ export function QtyStepper({
 }) {
   return (
     <div className={cn("inline-flex items-center gap-2", className)}>
-      <button type="button" aria-label="Azalt" onClick={onMinus} className="grid h-11 w-11 place-items-center rounded-full bg-[var(--mt-secondary)]">
+      <button type="button" aria-label={t?.("decrease_item") || "Azalt"} onClick={onMinus} className="grid h-11 w-11 place-items-center rounded-full bg-[var(--mt-secondary)]">
         <Minus size={14} />
       </button>
       <span className="min-w-6 text-center text-sm font-bold tabular-nums">{qty}</span>
-      <button type="button" aria-label="Artır" onClick={onPlus} className="grid h-11 w-11 place-items-center rounded-full bg-[var(--mt-primary)] text-[var(--mt-on-primary)]">
+      <button type="button" aria-label={t?.("increase_item") || "Artır"} onClick={onPlus} className="grid h-11 w-11 place-items-center rounded-full bg-[var(--mt-primary)] text-[var(--mt-on-primary)]">
         <Plus size={14} />
       </button>
     </div>
@@ -98,6 +101,14 @@ function PlatePlaceholder({ className }: { className?: string }) {
   );
 }
 
+// Old demo menus may still point to retired photo URLs.
+const demoIcons: Record<string, string> = {
+  "1589302168068-964664d93a0d": "🍚",
+  "1612392062631-1520f6f6bf21": "🌭",
+  "1572490122747-3968b75cc929": "🥛",
+  "1554866585-cd948608f0e0": "🥤",
+};
+
 export function FallbackImg({
   src,
   alt,
@@ -111,6 +122,13 @@ export function FallbackImg({
 }) {
   const [broken, setBroken] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  useEffect(() => { setBroken(false); setLoaded(false); }, [src]);
+  const icon = demoIcons[src?.match(/images\.unsplash\.com\/photo-([a-z0-9-]+)/)?.[1] ?? ""];
+  if (icon) return (
+    <span role="img" aria-label={alt || icon} className={cn("grid place-items-center bg-gradient-to-br from-orange-50 to-amber-200 text-4xl", className)}>
+      {icon}
+    </span>
+  );
   if (!src || broken) return <PlatePlaceholder className={className} />;
   return (
     <img
@@ -160,7 +178,7 @@ export function AddBtn({
 export function ProductSearch({ m, className }: { m: SkinModel; className?: string }) {
   return (
     <label className={cn("relative block", className)}>
-      <span className="sr-only">Axtar</span>
+      <span className="sr-only">{m.t("search")}</span>
       <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--mt-muted)]" />
       <input
         type="search"
@@ -191,7 +209,7 @@ export function VariantSheet({ m }: { m: SkinModel }) {
             <p className="text-xs uppercase tracking-wide text-[var(--mt-muted)]">{m.tx("menu_variant_subtitle", "Çeşid seçin")}</p>
             <h3 className="text-lg font-bold">{m.productName(prod)}</h3>
           </div>
-          <button type="button" aria-label="Bağla" onClick={() => m.setVariantPick(null)}>
+          <button type="button" aria-label={m.tx("close","Bağla")} onClick={() => m.setVariantPick(null)}>
             <X size={20} />
           </button>
         </div>
@@ -243,7 +261,7 @@ export function DetailSheet({ m, children }: { m: SkinModel; children?: React.Re
   return (
     <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/55 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true">
       <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto bg-[var(--mt-surface)] text-[var(--mt-text)] shadow-2xl sm:rounded-3xl">
-        <button type="button" className="absolute right-3 top-3 z-10 rounded-full bg-black/40 p-2 text-white" aria-label="Bağla" onClick={() => m.setDetail(null)}>
+        <button type="button" className="absolute right-3 top-3 z-10 rounded-full bg-black/40 p-2 text-white" aria-label={m.tx("close","Bağla")} onClick={() => m.setDetail(null)}>
           <X size={18} />
         </button>
         {children}
@@ -287,16 +305,16 @@ export function CartLines({ m }: { m: SkinModel }) {
             <p className="shrink-0 tabular-nums font-bold">{m.formatPrice(line.unitPrice * line.quantity)}</p>
           </div>
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-            <QtyStepper
+            <QtyStepper t={m.t}
               qty={line.quantity}
               onMinus={() => m.decreaseCartLineQty(line.lineId)}
               onPlus={() => m.increaseCartLineQty(line.lineId)}
             />
             <div className="flex gap-2">
-              <button type="button" className="text-xs font-semibold underline" onClick={() => m.openNote(line.lineId, line.note)}>
+              <button type="button" className="min-h-11 px-1 text-sm font-semibold underline" onClick={() => m.openNote(line.lineId, line.note)}>
                 {m.tx("note", "Qeyd")}
               </button>
-              <button type="button" aria-label="Sil" onClick={() => m.removeCartLine(line.lineId)} className="text-[var(--mt-danger)]">
+              <button type="button" aria-label={m.t("remove_item")} onClick={() => m.removeCartLine(line.lineId)} className="grid size-11 place-items-center text-[var(--mt-danger)]">
                 <Trash2 size={16} />
               </button>
             </div>
@@ -361,7 +379,7 @@ export function CartOverlay({
       <div className={cn("flex flex-col overflow-hidden bg-[var(--mt-surface)] p-4 text-[var(--mt-text)] shadow-2xl", panel)}>
         <div className="mb-3 flex items-center justify-between">
           <h3 className="text-lg font-bold">{m.tx("cart", "Səbət")}</h3>
-          <button type="button" aria-label="Bağla" onClick={m.closeCart}>
+          <button type="button" aria-label={m.tx("close","Bağla")} onClick={m.closeCart}>
             <X size={20} />
           </button>
         </div>

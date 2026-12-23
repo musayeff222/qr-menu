@@ -25,7 +25,7 @@ export default function Skin(props: GuestSkinProps) {
       <div className="skin-ocean-modern min-h-dvh bg-[var(--mt-bg)] pb-24">
         <header className="relative isolate min-h-[38vh] overflow-hidden sm:min-h-[46vh]">
           <FallbackImg src={m.cover} alt="" className="absolute inset-0 h-full w-full object-cover" priority />
-          <div className="absolute inset-0 bg-[color-mix(in_oklab,var(--mt-primary)_38%,transparent)]" />
+          <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/55 to-black/40" />
           <div className="absolute right-3 top-3 z-10">
             <LangSelect className="rounded-full bg-white/85 px-1 text-[var(--mt-text)]" value={m.currentLang} onChange={m.setCurrentLang} />
           </div>
@@ -46,7 +46,8 @@ export default function Skin(props: GuestSkinProps) {
 
         <div className="sticky top-0 z-20 border-b border-[var(--mt-muted)]/15 bg-[var(--mt-bg)]/95 px-4 py-3 backdrop-blur">
           <ProductSearch m={m} />
-          <label className="mt-2 block">
+          <div className="mt-2 flex items-center gap-2">
+            <label className="min-w-0 flex-1">
             <span className="sr-only">{m.tx("categories", "Kateqoriyalar")}</span>
             <select
               className="w-full rounded-full bg-[var(--mt-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--mt-on-primary)] outline-none"
@@ -61,7 +62,17 @@ export default function Skin(props: GuestSkinProps) {
               ))}
             </select>
           </label>
-          <nav className="mt-2 flex gap-2 overflow-x-auto" aria-label="Kateqoriyalar">
+            <button
+          type="button"
+          onClick={m.openCart}
+          aria-label={m.tx("nav_cart", "Səbət")}
+          className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-[var(--mt-primary)] px-3 text-sm font-bold text-[var(--mt-on-primary)] shadow-lg"
+        >
+          <ShoppingBag size={16} />
+          {m.cartCount}
+        </button>
+          </div>
+          <nav className="mt-2 hidden gap-2 overflow-x-auto sm:flex" aria-label={m.t("categories")}>
             {m.categories.map((c) => {
               const id = Number(c.id);
               const on = id === Number(m.activeCategory);
@@ -70,7 +81,7 @@ export default function Skin(props: GuestSkinProps) {
                   key={id}
                   type="button"
                   onClick={() => jumpTo(id)}
-                  className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold ${
+                  className={`min-h-11 whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-semibold ${
                     on ? "bg-[var(--mt-primary)] text-[var(--mt-on-primary)]" : "bg-[var(--mt-surface)]"
                   }`}
                 >
@@ -87,7 +98,7 @@ export default function Skin(props: GuestSkinProps) {
             if (!items.length) return null;
             const cid = Number(cat.id);
             return (
-              <section key={cid} id={`ocean-cat-${cid}`} className="mb-10 scroll-mt-28">
+              <section key={cid} id={`ocean-cat-${cid}`} className="mb-10 scroll-mt-52">
                 <h2 className="mb-4 font-[ui-serif] text-2xl font-light">{m.catName(cat)}</h2>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   {items.map((p) => (
@@ -124,15 +135,7 @@ export default function Skin(props: GuestSkinProps) {
           })}
         </div>
 
-        <button
-          type="button"
-          onClick={m.openCart}
-          aria-label={m.tx("nav_cart", "Səbət")}
-          className="fixed bottom-5 right-5 z-40 inline-flex min-h-12 items-center gap-2 rounded-full bg-[var(--mt-primary)] px-4 text-sm font-bold text-[var(--mt-on-primary)] shadow-lg"
-        >
-          <ShoppingBag size={16} />
-          {m.cartCount}
-        </button>
+
       </div>
       <CartOverlay m={m} placement="right" />
       <DetailSheet m={m}>

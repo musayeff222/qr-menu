@@ -164,7 +164,7 @@ export const DEFAULT_FAQ: LandingCmsFaqItem[] = [
   },
   {
     q: "Paket yüksəltmə necə olur?",
-    a: "Panelindən plan seçib müraciət göndərirsiniz. Dəstək mövcud proseslə təsdiqləyir — avtomatik kart ödənişi yoxdur.",
+    a: "Paneldən paket seçib müraciət göndərirsiniz. Dəstək komandası sorğunu təsdiqləyir. Kartdan avtomatik ödəniş tutulmur.",
   },
 ];
 

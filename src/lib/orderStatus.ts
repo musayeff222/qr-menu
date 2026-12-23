@@ -57,6 +57,8 @@ export function normalizeOrderStatus(v: unknown): OrderStatus {
 
 export function orderStatusLabel(status: unknown, lang: string): string {
   const s = normalizeOrderStatus(status);
+  if (lang === "ru") return ["Ожидает", "Готовится", "Готов", "Отправлен", "Доставлен", "Отменён"][ORDER_STATUS_FLOW.indexOf(s as Exclude<OrderStatus, "accepted">)];
+  if (lang === "tr") return ["Bekliyor", "Hazırlanıyor", "Hazır", "Gönderildi", "Teslim edildi", "İptal edildi"][ORDER_STATUS_FLOW.indexOf(s as Exclude<OrderStatus, "accepted">)];
   return lang === "en" ? LABELS_EN[s] : LABELS_AZ[s];
 }
 

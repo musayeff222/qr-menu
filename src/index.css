@@ -112,3 +112,12 @@
     }
   }
 }
+
+@media (max-width: 767px) {
+  .admin-content { overflow-wrap: anywhere; }
+  .admin-content :is(input, textarea, select, img, button) { max-width: 100%; }
+  .admin-content :is(input, textarea, select) { min-width: 0; font-size: 16px; }
+  .admin-content :is(button, select) { min-height: 42px; }
+  .admin-content :is(h1, h2) { text-wrap: balance; }
+  .admin-content :is(section, article, form) { min-width: 0; }
+}

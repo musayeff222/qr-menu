@@ -33,10 +33,11 @@ export type CheckoutScreenProps = {
   setOrderType: (v: "pickup" | "delivery") => void;
   payment: "cash" | "card";
   setPayment: (v: "cash" | "card") => void;
+  whatsappEnabled: boolean;
+  whatsappUrl: string;
   orderSource: "web" | "whatsapp";
   setOrderSource: (v: "web" | "whatsapp") => void;
   geoUrl: string;
-  geoBusy: boolean;
   onPickLocation: () => void;
   checkoutErr: string;
   checkoutBusy: boolean;
@@ -161,7 +162,6 @@ export function CheckoutScreen(props: CheckoutScreenProps) {
     orderSource,
     setOrderSource,
     geoUrl,
-    geoBusy,
     onPickLocation,
     checkoutErr,
     checkoutBusy,
@@ -235,14 +235,14 @@ export function CheckoutScreen(props: CheckoutScreenProps) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+      if (checkoutBusy || e.key !== "Escape") return;
       e.preventDefault();
       if (phase === "success") onBackToMenu();
       else onBack();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [phase, onBack, onBackToMenu]);
+  }, [phase, onBack, onBackToMenu, checkoutBusy]);
 
   const ctaLabel =
     orderSource === "whatsapp"
@@ -279,6 +279,7 @@ export function CheckoutScreen(props: CheckoutScreenProps) {
       >
         <button
           type="button"
+          disabled={checkoutBusy}
           data-testid="checkout-back"
           aria-label={tx(t, "checkout_back", "Geri")}
           onClick={phase === "success" ? onBackToMenu : onBack}
@@ -316,6 +317,12 @@ export function CheckoutScreen(props: CheckoutScreenProps) {
             </p>
           ) : null}
           <div className="flex w-full max-w-sm flex-col gap-3">
+            {props.whatsappUrl && (
+              <a className={cn("flex items-center justify-center px-4", ui.ctaWa)}
+                href={props.whatsappUrl} target="_blank" rel="noopener noreferrer">
+                {t("open_whatsapp")}
+              </a>
+            )}
             <button type="button" className={cn("w-full px-4", ui.cta)} onClick={onOpenOrders}>
               {tx(t, "checkout_my_orders", "Sifarişlərim")}
             </button>
@@ -443,7 +450,7 @@ export function CheckoutScreen(props: CheckoutScreenProps) {
                   <button
                     type="button"
                     data-testid="checkout-location"
-                    disabled={geoBusy}
+                    disabled={checkoutBusy}
                     onClick={onPickLocation}
                     className={cn(
                       "flex w-full items-center justify-center gap-2 px-4 py-3 text-sm font-semibold disabled:opacity-60",
@@ -451,9 +458,7 @@ export function CheckoutScreen(props: CheckoutScreenProps) {
                     )}
                   >
                     <MapPin size={16} />
-                    {geoBusy
-                      ? tx(t, "checkout_location_busy", "Konum alınır…")
-                      : tx(t, "checkout_location_btn", "Konumumu göndər")}
+                    {tx(t, "map_title", "Çatdırılma yeri")}
                   </button>
                   {geoUrl ? (
                     <p className="break-all text-xs text-[var(--mt-accent)]">✓ {geoUrl}</p>
@@ -498,13 +503,13 @@ export function CheckoutScreen(props: CheckoutScreenProps) {
                   <Seg active={orderSource === "web"} onClick={() => setOrderSource("web")} className={ui}>
                     {tx(t, "checkout_web", "Web sayt")}
                   </Seg>
-                  <Seg
+                  {props.whatsappEnabled && <Seg
                     active={orderSource === "whatsapp"}
                     onClick={() => setOrderSource("whatsapp")}
                     className={ui}
                   >
                     {tx(t, "checkout_whatsapp", "WhatsApp")}
-                  </Seg>
+                  </Seg>}
                 </div>
               </div>
             </section>

@@ -1,3 +1,5 @@
+import LocationPicker from "./LocationPicker";
+import { validPhone, whatsappDigits } from "../orderContact";
 import React, { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { motion, AnimatePresence } from "motion/react";
@@ -50,9 +52,11 @@ export default function CustomerMenuView({
   const [orderType, setOrderType] = useState<"pickup" | "delivery">("pickup");
   const [orderSource, setOrderSource] = useState<"web" | "whatsapp">("web");
   const [payment, setPayment] = useState<"cash" | "card">("cash");
-  const [geoBusy, setGeoBusy] = useState(false);
   const [checkoutErr, setCheckoutErr] = useState("");
-  const [checkoutOk, setCheckoutOk] = useState("");
+  const [whatsappUrl, setWhatsappUrl] = useState("");
+  const pending = React.useRef<{ body: string; key: string } | null>(null);
+  const submitting = React.useRef(false);
+  const [loadError, setLoadError] = useState(false);
   const [checkoutBusy, setCheckoutBusy] = useState(false);
   const [checkoutPhase, setCheckoutPhase] = useState<CheckoutPhase>("form");
   const [placedOrderId, setPlacedOrderId] = useState<number | null>(null);
@@ -109,29 +113,28 @@ export default function CustomerMenuView({
   }, []);
 
   useEffect(() => {
+    setLoadError(false);
     const qs = preview ? "?preview=true" : "";
     fetch(`/api/restaurants/${encodeURIComponent(slug)}${qs}`, {
       cache: "no-store",
       headers: { "Cache-Control": "no-cache", Pragma: "no-cache" },
     })
-      .then((res) => res.json())
+      .then((res) => { if (!res.ok) throw Error(); return res.json(); })
       .then((res) => {
         setData(res);
         if (res.categories?.length > 0) setActiveCategory(res.categories[0].id);
-      });
+      }).catch(() => setLoadError(true));
   }, [slug, preview]);
 
   const t = (key: string) => bundle[currentLang]?.[key] || key;
 
   useEffect(() => {
     if (!data?.name) return;
-    const tid = previewTemplateId || data.menu_template || DEFAULT_TEMPLATE_ID;
-    const tpl = resolveMenuTemplate(tid, data.custom_templates);
-    document.title = `${data.name} · ${tpl.name}`;
+    document.title = data.name+" | "+({az:"Menyu",en:"Menu",tr:"Menü",ru:"Меню"}[currentLang]||"Menu");
     return () => {
       document.title = "MenuGo";
     };
-  }, [data, previewTemplateId]);
+  }, [data, previewTemplateId, currentLang]);
 
   useEffect(() => {
     if (!data) return;
@@ -142,6 +145,10 @@ export default function CustomerMenuView({
     if (tpl.theme.renderMode === "smartweb") setOrderType("delivery");
   }, [data, previewTemplateId]);
 
+  if (loadError) return <div className="p-10 text-center">
+    <p>{t("menu_not_found")}</p>
+    <button className="mt-4 rounded-lg border p-3" onClick={() => window.location.reload()}>{t("retry_menu")}</button>
+  </div>;
   if (!data) return <div className="p-10 text-center">{t("loading")}</div>;
 
   const { categories, products, custom_templates, plan_features, orders_allowed, ...restaurantRow } =
@@ -151,7 +158,8 @@ export default function CustomerMenuView({
     custom_templates
   );
   const mega2Mode = false;
-  const smartwebMode = false;
+  const wa = whatsappDigits(String(data.whatsapp_number ?? ""));
+  const whatsappEnabled = !!wa && plan_features?.whatsapp_order === true;
 
   const ordersAllowed = orders_allowed !== false;
   const ordersClosedHint = t("orders_closed_hint");
@@ -220,8 +228,9 @@ export default function CustomerMenuView({
   };
 
   const openCheckout = () => {
+    if (!whatsappEnabled) setOrderSource("web");
     setCheckoutErr("");
-    setCheckoutOk("");
+    setWhatsappUrl("");
     setCheckoutPhase("form");
     setPlacedOrderId(null);
     setCheckoutOpen(true);
@@ -230,31 +239,17 @@ export default function CustomerMenuView({
   const closeCheckoutKeepCart = () => {
     setCheckoutOpen(false);
     setCheckoutErr("");
-    setCheckoutOk("");
+    setWhatsappUrl("");
     setCheckoutPhase("form");
   };
 
   const leaveCheckoutToMenu = () => {
     setCheckoutOpen(false);
     setCheckoutErr("");
-    setCheckoutOk("");
+    setWhatsappUrl("");
     setCheckoutPhase("form");
     setPlacedOrderId(null);
     setMenuView("browse");
-  };
-
-  const pickGeo = () => {
-    if (!navigator.geolocation) return;
-    setGeoBusy(true);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const { latitude, longitude } = pos.coords;
-        setGeoUrl(`https://www.google.com/maps?q=${latitude},${longitude}`);
-        setGeoBusy(false);
-      },
-      () => setGeoBusy(false),
-      { enableHighAccuracy: true, timeout: 12_000 }
-    );
   };
 
   const orderPayload = () => {
@@ -266,8 +261,8 @@ export default function CustomerMenuView({
       order_source: orderSource,
       customer_name: fullName.trim(),
       customer_phone: phoneNumber.trim(),
-      address_text: addressText.trim(),
-      geo_url: geoUrl.trim(),
+      address_text: orderType === "delivery" ? addressText.trim() : "",
+      geo_url: orderType === "delivery" ? geoUrl.trim() : "",
       note: customerNote.trim(),
       total_amount: Number(total.toFixed(2)),
       cart: cart.map((line) => {
@@ -289,6 +284,10 @@ export default function CustomerMenuView({
   const validateCheckout = () => {
     if (!fullName.trim() || !phoneNumber.trim()) {
       setCheckoutErr(t("checkout_contact_required"));
+      return false;
+    }
+    if (!validPhone(phoneNumber)) {
+      setCheckoutErr(t("invalid_phone"));
       return false;
     }
     if (orderType === "delivery" && !addressText.trim() && !geoUrl.trim()) {
@@ -315,10 +314,10 @@ export default function CustomerMenuView({
     setOrdersHistory(Array.isArray(rows) ? rows : []);
   };
 
-  const buildWhatsAppOrderText = () => {
+  const buildWhatsAppOrderText = (confirmedTotal: number) => {
     const addrLines: string[] = [];
-    if (addressText.trim()) addrLines.push(`${t("checkout_address_placeholder")}: ${addressText.trim()}`);
-    if (geoUrl.trim()) addrLines.push(`${t("checkout_geo_prefix")}: ${geoUrl.trim()}`);
+    if (orderType === "delivery" && addressText.trim()) addrLines.push(`${t("checkout_address_placeholder")}: ${addressText.trim()}`);
+    if (orderType === "delivery" && geoUrl.trim()) addrLines.push(`${t("checkout_geo_prefix")}: ${geoUrl.trim()}`);
     const payLabel = payment === "cash" ? t("checkout_cash") : t("checkout_card");
     const lines = cart.map((line) => {
       const tr = line.product.translations as Record<string, { name?: string }> | undefined;
@@ -327,15 +326,13 @@ export default function CustomerMenuView({
       const note = line.note?.trim() ? ` — ${line.note.trim()}` : "";
       return `- ${label} x${Number(line.quantity || 1)}${note} (₼${(Number(line.unitPrice) * Number(line.quantity || 1)).toFixed(2)})`;
     });
-    const total = cart
-      .reduce((s, l) => s + Number(l.unitPrice) * Number(l.quantity || 1), 0)
-      .toFixed(2);
+    const total = confirmedTotal.toFixed(2);
     return [
       t("whatsapp_order_prefix"),
       "",
-      `Müştəri: ${fullName.trim()}`,
-      `Telefon: ${phoneNumber.trim()}`,
-      `Növ: ${orderType === "pickup" ? t("checkout_pickup") : t("checkout_delivery")}`,
+      `${t("order_customer")}: ${fullName.trim()}`,
+      `${t("phone_label")}: ${phoneNumber.trim()}`,
+      `${t("order_type_label")}: ${orderType === "pickup" ? t("checkout_pickup") : t("checkout_delivery")}`,
       "",
       ...lines,
       "",
@@ -343,145 +340,64 @@ export default function CustomerMenuView({
       "",
       ...addrLines,
       "",
-      customerNote.trim() ? `Qeyd: ${customerNote.trim()}` : "",
+      customerNote.trim() ? `${t("note")}: ${customerNote.trim()}` : "",
       `${t("checkout_payment")}: ${payLabel}`,
     ].join("\n");
   };
 
-  const openRestaurantWhatsApp = () => {
-    const wa = String(data.whatsapp_number ?? "").replace(/\D/g, "");
-    if (!wa) return false;
-    const text = buildWhatsAppOrderText();
-    window.open(`https://wa.me/${wa}?text=${encodeURIComponent(text)}`, "_blank");
-    return true;
-  };
-
-  const orderHeaders = (): Record<string, string> => {
-    const headers: Record<string, string> = { "Content-Type": "application/json" };
-    if (demoMode) headers["X-MenuGo-Preview"] = "studio";
-    if (previewTicket) headers["X-MenuGo-Preview-Ticket"] = previewTicket;
-    return headers;
-  };
-
-  const orderPostUrl = () => {
-    const base = `/api/restaurants/${encodeURIComponent(slug)}/orders`;
-    const q = new URLSearchParams();
-    if (demoMode) q.set("studioPreview", "1");
-    if (previewTicket) q.set("pt", previewTicket);
-    const qs = q.toString();
-    return qs ? `${base}?${qs}` : base;
-  };
-
-  const orderBody = (extra: Record<string, unknown> = {}) => ({
-    ...orderPayload(),
-    ...extra,
-    ...(demoMode ? { preview_mode: "studio" } : {}),
-    ...(previewTicket ? { preview_ticket: previewTicket } : {}),
-  });
-
-  const sendOrderWeb = async () => {
-    if (!validateCheckout()) return;
-    // Studio / demo preview: never create a real order (client short-circuit).
-    if (demoMode || previewTicket) {
-      setCheckoutErr(t("checkout_preview_blocked"));
-      setCheckoutPhase("form");
-      setPlacedOrderId(null);
-      return;
-    }
+  const submitOrder = async () => {
+    if (submitting.current || !validateCheckout()) return;
+    if (demoMode || previewTicket || preview) return setCheckoutErr(t("checkout_preview_blocked"));
+    if (!ordersAllowed) return setCheckoutErr(ordersClosedHint);
+    const viaWhatsApp = orderSource === "whatsapp";
+    if (viaWhatsApp && !whatsappEnabled) return setCheckoutErr(t("wa_unavailable"));
+    submitting.current = true;
     setCheckoutBusy(true);
     setCheckoutErr("");
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 20000);
     try {
-      const res = await fetch(orderPostUrl(), {
-        method: "POST",
-        headers: orderHeaders(),
-        body: JSON.stringify(orderBody()),
+      const body = orderPayload();
+      const serialized = JSON.stringify(body);
+      if (pending.current?.body !== serialized) {
+        const key = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
+        pending.current = { body: serialized, key };
+      }
+      const response = await fetch(`/api/restaurants/${encodeURIComponent(slug)}/orders`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, signal: controller.signal,
+        body: JSON.stringify({ ...body, request_id: pending.current.key }),
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setCheckoutErr(String(data.error || t("server_error")));
-        setCheckoutPhase("form");
-        setPlacedOrderId(null);
+      const result = await response.json();
+      if (!response.ok) {
+        const error = result.error;
+        setCheckoutErr(error === "Orders closed" ? ordersClosedHint :
+          error === "WhatsApp unavailable" ? t("wa_unavailable") : String(error || t("server_error")));
         return;
       }
-      if (data.access_token) addOrderAccessToken(String(data.access_token));
-      const oid = Number(data.order?.id);
-      setPlacedOrderId(Number.isFinite(oid) && oid > 0 ? oid : null);
-      setCheckoutOk("");
+      const id = Number(result.order?.id);
+      if (!result.success || !(id > 0)) throw new Error("Invalid order response");
+      pending.current = null;
+      setPlacedOrderId(id);
       setCheckoutPhase("success");
       setCart([]);
       setMenuView("browse");
-      await fetchOrderHistory();
+      if (viaWhatsApp) {
+        const message = "#" + id + "\n" + buildWhatsAppOrderText(Number(result.order.total_amount));
+        const url = "https://wa.me/" + wa + "?text=" + encodeURIComponent(message);
+        setWhatsappUrl(url);
+        try { window.open(url, "_blank", "noopener,noreferrer"); } catch { /* The success screen keeps the link. */ }
+      }
+      if (result.access_token) {
+        try { addOrderAccessToken(result.access_token); } catch { /* Storage may be disabled. */ }
+      }
+      void fetchOrderHistory().catch(() => {});
+    } catch {
+      setCheckoutErr(t("order_retry"));
     } finally {
+      window.clearTimeout(timer);
+      submitting.current = false;
       setCheckoutBusy(false);
     }
-  };
-
-  const sendOrderSmartWeb = async () => {
-    if (!validateCheckout()) return;
-    if (demoMode || previewTicket) {
-      setCheckoutErr(t("checkout_preview_blocked"));
-      return;
-    }
-    const waAllowed = plan_features?.whatsapp_order !== false;
-    const wa = String(data.whatsapp_number ?? "").replace(/\D/g, "");
-    if (waAllowed && !wa) {
-      setCheckoutErr("Restoran WhatsApp nömrəsi təyin edilməyib. Paneldə WhatsApp əlavə edin.");
-      return;
-    }
-    setCheckoutBusy(true);
-    setCheckoutErr("");
-    try {
-      const res = await fetch(orderPostUrl(), {
-        method: "POST",
-        headers: orderHeaders(),
-        body: JSON.stringify(
-          orderBody({
-            order_source: waAllowed && wa ? "whatsapp" : "web",
-          })
-        ),
-      });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setCheckoutErr(String(body.error || t("server_error")));
-        return;
-      }
-      if (body.access_token) addOrderAccessToken(String(body.access_token));
-      if (waAllowed && wa) {
-        openRestaurantWhatsApp();
-      }
-      setCheckoutOk(
-        waAllowed && wa
-          ? "Sifariş qeydə alındı. WhatsApp açılır..."
-          : "Sifarişiniz qeydə alındı. Ən qısa zamanda sizinlə əlaqə saxlanılacaq"
-      );
-      setCart([]);
-      setMenuView("browse");
-      await fetchOrderHistory();
-    } finally {
-      setCheckoutBusy(false);
-    }
-  };
-
-  const sendOrderWhatsApp = () => {
-    if (demoMode || previewTicket) {
-      if (!validateCheckout()) return;
-      setCheckoutErr(t("checkout_preview_blocked"));
-      return;
-    }
-    const wa = String(data.whatsapp_number ?? "").replace(/\D/g, "");
-    if (!wa) return;
-    if (!validateCheckout()) {
-      return;
-    }
-    openRestaurantWhatsApp();
-    setCheckoutOpen(false);
-    setAddressText("");
-    setGeoUrl("");
-    setCheckoutErr("");
-    setCheckoutOk("");
-    setCart([]);
-    setMenuView("browse");
-    void fetchOrderHistory();
   };
 
   return (
@@ -503,7 +419,7 @@ export default function CustomerMenuView({
         removeCartLine={removeCartLine}
         onCheckout={openCheckout}
         onOpenOrders={() => {
-          void fetchOrderHistory();
+          void fetchOrderHistory().catch(() => {});
           setHistoryOpen(true);
         }}
         ordersAllowed={ordersAllowed}
@@ -518,7 +434,7 @@ export default function CustomerMenuView({
         }}
       />
       <AnimatePresence>
-        {checkoutOpen && !smartwebMode ? (
+        {checkoutOpen ? (
           <CheckoutScreen
             templateId={template.id}
             restaurant={restaurantRow}
@@ -548,10 +464,11 @@ export default function CustomerMenuView({
             setOrderType={setOrderType}
             payment={payment}
             setPayment={setPayment}
-            orderSource={orderSource}
+            whatsappEnabled={whatsappEnabled}
+          whatsappUrl={whatsappUrl}
+          orderSource={orderSource}
             setOrderSource={setOrderSource}
             geoUrl={geoUrl}
-            geoBusy={geoBusy}
             onPickLocation={() => {
               setCheckoutErr("");
               setMapOpen(true);
@@ -559,64 +476,17 @@ export default function CustomerMenuView({
             checkoutErr={checkoutErr}
             checkoutBusy={checkoutBusy}
             onBack={closeCheckoutKeepCart}
-            onSubmit={orderSource === "whatsapp" ? sendOrderWhatsApp : () => void sendOrderWeb()}
+            onSubmit={() => void submitOrder()}
             onOpenOrders={() => {
-              void fetchOrderHistory();
+              void fetchOrderHistory().catch(() => {});
               setHistoryOpen(true);
             }}
             onBackToMenu={leaveCheckoutToMenu}
           />
         ) : null}
       </AnimatePresence>
-      <AnimatePresence>
-        {mapOpen ? (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[220] bg-black/60 flex items-end sm:items-center justify-center p-4"
-            onClick={() => setMapOpen(false)}
-          >
-            <motion.div
-              initial={{ y: 40 }}
-              animate={{ y: 0 }}
-              exit={{ y: 40 }}
-              className="w-full max-w-md rounded-2xl bg-white text-gray-900 shadow-2xl p-4"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <h3 className="text-base font-bold mb-3">Xəritədə konum seç</h3>
-              <iframe
-                title="map"
-                src={
-                  geoUrl
-                    ? `https://maps.google.com/maps?q=${encodeURIComponent(geoUrl)}&z=15&output=embed`
-                    : "https://maps.google.com/maps?q=Baku&t=&z=13&ie=UTF8&iwloc=&output=embed"
-                }
-                className="w-full h-56 rounded-xl border"
-              />
-              <div className="mt-3 flex gap-2">
-                <button
-                  type="button"
-                  className="flex-1 py-2.5 rounded-xl border border-gray-200 font-medium"
-                  onClick={() => setMapOpen(false)}
-                >
-                  Bağla
-                </button>
-                <button
-                  type="button"
-                  className="flex-1 py-2.5 rounded-xl bg-red-600 text-white font-bold"
-                  onClick={() => {
-                    pickGeo();
-                    setMapOpen(false);
-                  }}
-                >
-                  Konumu təsdiqlə
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
+      {mapOpen && <LocationPicker value={geoUrl} t={t} close={() => setMapOpen(false)}
+        choose={url => { setGeoUrl(url); setMapOpen(false); setCheckoutErr(""); }} />}
       <AnimatePresence>
         {historyOpen ? (
           <motion.div
@@ -642,10 +512,10 @@ export default function CustomerMenuView({
                   <p className="text-xs text-gray-500">Bu cihazdan verilən sifarişlər</p>
                 </div>
               ) : (
-                <h2 className="text-lg font-bold mb-3">Sifarişlərim</h2>
+                <h2 className="text-lg font-bold mb-3">{t("my_orders")}</h2>
               )}
               {ordersHistory.length === 0 ? (
-                <p className={cn("text-sm text-gray-500", mega2Mode && "px-5 pb-5")}>Bu cihaz üçün sifariş tapılmadı.</p>
+                <p className={cn("text-sm text-gray-500", mega2Mode && "px-5 pb-5")}>{t("empty_history")}</p>
               ) : (
                 <ul className={cn("space-y-2", mega2Mode && "px-5 pb-5 space-y-4")}>
                   {ordersHistory.map((o) => (
@@ -660,7 +530,7 @@ export default function CustomerMenuView({
                     >
                       <div className="flex justify-between gap-2 items-start">
                         <div>
-                          <span className="font-semibold">Sifariş #{o.id}</span>
+                          <span className="font-semibold">{t("order_label")} #{o.id}</span>
                           <p className="mt-1 text-xs text-gray-500">
                             {(o.payload?.items || [])
                               .slice(0, 2)
@@ -673,7 +543,7 @@ export default function CustomerMenuView({
                         </span>
                       </div>
                       <p className={cn("text-xs mt-2", mega2Mode ? "font-bold text-[var(--mt-primary)]" : "text-gray-500")}>
-                        Cəmi: ₼{Number(o.total_amount || o.payload?.total_amount || 0).toFixed(2)}
+                        {t("total")}: ₼{Number(o.total_amount || o.payload?.total_amount || 0).toFixed(2)}
                       </p>
                     </li>
                   ))}

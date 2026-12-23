@@ -1,3 +1,4 @@
+import { localDateTime } from "../lib/localDateTime";
 import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion, AnimatePresence } from "motion/react";
@@ -142,7 +143,7 @@ export default function UsersAdminPage() {
     const r = row.restaurant;
     setSubPlanId(r.subscription_plan_id ?? plans[0]?.id ?? "");
     setSubEnds(
-      r.subscription_ends_at ? new Date(r.subscription_ends_at).toISOString().slice(0, 16) : ""
+      r.subscription_ends_at ? localDateTime(r.subscription_ends_at) : ""
     );
     setSubOverrides(
       r.subscription_overrides && r.subscription_overrides !== "null"

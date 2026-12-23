@@ -1,3 +1,4 @@
+import { demoTranslations } from "./demoTranslations.js";
 import type { Knex } from "knex";
 import { DEMO_AZ_SLUG } from "./demoConstants.js";
 
@@ -114,6 +115,7 @@ export async function seedDemoAzMenu(
     const ids = await knex("categories").insert({
       restaurant_id: restaurantId,
       name: cat.name,
+      translations: JSON.stringify(demoTranslations[cat.name] || {}),
       sort_order: cat.sort_order,
     });
     const cid = Number(Array.isArray(ids) ? ids[0] : ids);
@@ -124,6 +126,7 @@ export async function seedDemoAzMenu(
         restaurant_id: restaurantId,
         category_id: cid,
         name: item.name,
+        translations: JSON.stringify(demoTranslations[item.name] || {}),
         description: item.description,
         price: item.price,
         image_url: item.image_url,

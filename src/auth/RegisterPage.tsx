@@ -1,3 +1,7 @@
+import { SKIN_CATALOG } from "../menu-templates/skinCatalog";
+import { copy,locale } from "../../siteCopy";
+import { SiteDesigner,draftSite } from "../SiteDesigner";
+import { validPhone } from "../../orderContact";
 import React, { useEffect, useId, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Eye, EyeOff, Store } from "lucide-react";
@@ -9,7 +13,19 @@ const USERNAME_TAKEN = "Bu login artıq götürülüb";
 export default function RegisterPage() {
   const bundle = useI18nBundle();
   const navigate = useNavigate();
-  const [lang, setLang] = useState("az");
+  const params=new URLSearchParams(location.search);
+  const [lang,setLang]=useState<string>(locale("/"+params.get("lang")));
+  const [site,setSite]=useState(draftSite);
+  const c=copy[locale("/"+lang)];
+  const [plans,setPlans]=useState<{slug:string,name:string,price_monthly:number,max_templates:number}[]>([]);
+  const [intent,setIntent]=useState(params.get("plan")||"free");
+  const plan=plans.find(p=>p.slug===intent);
+  useEffect(()=>{
+    fetch("/api/public/plans").then(r=>r.json()).then(p=>{if(Array.isArray(p)) setPlans(p)}).catch(()=>{});
+    fetch("/api/public/analytics/ping",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({event:"signup_start"})}).catch(()=>{});
+  },[]);
+  const [demoAllowed, setDemoAllowed] = useState(false);
+  const [demo, setDemo] = useState(false);
   const [step, setStep] = useState(1);
   const [fullName, setFullName] = useState("");
   const [username, setUsername] = useState("");
@@ -33,8 +49,9 @@ export default function RegisterPage() {
   useEffect(() => {
     fetch("/api/public/settings")
       .then((r) => r.json())
-      .then((s: { default_language?: string }) => {
-        if (s.default_language) setLang(s.default_language);
+      .then((s: { default_language?: string; seed_demo_on_create?: string }) => {
+        setDemoAllowed(s.seed_demo_on_create !== "false");
+      if (!params.has("lang") && s.default_language) setLang(s.default_language);
       })
       .catch(() => {});
   }, []);
@@ -64,8 +81,8 @@ export default function RegisterPage() {
       return;
     }
     if (step === 2) {
-      if (!phone.trim()) {
-        showError(t("phone_label"), phoneRef.current);
+      if (!validPhone(phone)) {
+        showError(t("invalid_phone"), phoneRef.current);
         return;
       }
       if (!password) {
@@ -83,6 +100,8 @@ export default function RegisterPage() {
       goNext();
       return;
     }
+    if(!site.name.trim()) return showError(c[5]);
+    if(intent!=="free" && !plan) return showError(t("register_network_error"));
     setError("");
     setBusy(true);
     const uname = username.trim().toLowerCase();
@@ -95,6 +114,9 @@ export default function RegisterPage() {
           username: uname,
           password,
           phone: phone.trim(),
+          restaurant_name:site.name.trim(),menu_template:site.design,primary_color:site.color,plan:intent,
+          template_colors:SKIN_CATALOG.find(t=>t.id===site.design)?.defaults,
+          seed_demo: demoAllowed && demo,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -106,6 +128,7 @@ export default function RegisterPage() {
         return;
       }
 
+      try{sessionStorage.removeItem("siteDraft")}catch{}
       try {
         const loginRes = await fetch("/api/restaurant/login", {
           method: "POST",
@@ -116,7 +139,7 @@ export default function RegisterPage() {
         if (loginRes.ok && loginData.success && loginData.token) {
           localStorage.setItem("restaurantSession", loginData.token);
           localStorage.setItem("restaurantId", String(loginData.restaurantId));
-          navigate(`/restaurant/${loginData.restaurantId}/onboarding`, { replace: true });
+          navigate(`/restaurant/${loginData.restaurantId}/dashboard`, { replace: true });
           return;
         }
       } catch {
@@ -135,11 +158,11 @@ export default function RegisterPage() {
   const primaryCls =
     "min-h-[48px] w-full touch-manipulation rounded-xl bg-[var(--mg-brand)] py-3 text-base font-semibold text-white hover:bg-[var(--mg-brand-strong)] disabled:opacity-60";
   const ghostCls =
-    "min-h-[48px] flex-1 rounded-xl border border-[var(--mg-border)] bg-white py-3 text-sm font-semibold text-[var(--mg-ink)]";
+    "min-h-[48px] min-w-20 px-3 shrink-0 rounded-xl border border-[var(--mg-border)] bg-white py-3 text-sm font-semibold text-[var(--mg-ink)]";
 
   if (createdFallback) {
     return (
-      <AuthSplitLayout defaultTitle={t("landing_sales_title")} defaultSubtitle={t("register_sub")}>
+      <AuthSplitLayout defaultTitle={c[0]} defaultSubtitle={c[1]}>
         <div className="w-full rounded-2xl border border-[var(--mg-border)] bg-white p-6 text-center shadow-xl sm:p-8">
           <p className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-[var(--mg-brand-soft)] text-xl font-bold text-[var(--mg-brand-strong)]">
             ✓
@@ -164,11 +187,11 @@ export default function RegisterPage() {
   const steps = [
     { n: 1, label: t("register_step_account") },
     { n: 2, label: t("register_step_security") },
-    { n: 3, label: t("register_step_confirm") },
+    { n: 3, label: c[8] },
   ];
 
   return (
-    <AuthSplitLayout defaultTitle={t("landing_sales_title")} defaultSubtitle={t("register_sub")}>
+      <AuthSplitLayout defaultTitle={c[0]} defaultSubtitle={c[1]}>
       <div className="w-full rounded-2xl border border-[var(--mg-border)] bg-white p-5 shadow-xl sm:p-8">
         <div className="mb-1 flex items-center justify-center gap-2 text-xl font-bold text-[var(--mg-brand-strong)]">
           <Store className="shrink-0" size={22} aria-hidden /> {t("register_title")}
@@ -187,17 +210,22 @@ export default function RegisterPage() {
             <option value="tr">TR</option>
           </select>
         </label>
-        <p className="mb-5 text-center text-sm leading-relaxed text-[var(--mg-muted)]">{t("register_sub_profile")}</p>
+        <p className="mb-5 text-center text-sm text-[var(--mg-muted)]">{c[4]}</p>
+        {intent!=="free" && <div className="mb-4 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-950">
+          <strong>{plan?plan.name+" · ₼"+Number(plan.price_monthly)+t("plan_price_month_suffix"):t("loading")}</strong>
+          <p className="my-2">{c[12]}</p>
+          <button type="button" className="underline" onClick={()=>setIntent("free")}>{c[2]}</button>
+        </div>}
 
-        <ol className="mb-6 grid grid-cols-3 gap-2" aria-label="Qeydiyyat addımları">
+        <ol className="mb-6 grid grid-cols-1 min-[400px]:grid-cols-3 gap-2" aria-label="Qeydiyyat addımları">
           {steps.map((s) => (
-            <li key={s.n} className="min-w-0">
+            <li key={s.n} className="min-w-0 max-[399px]:flex max-[399px]:items-center max-[399px]:gap-2">
               <div
-                className={`h-1.5 rounded-full ${step >= s.n ? "bg-[var(--mg-brand)]" : "bg-[var(--mg-border)]"}`}
+                className={`h-1.5 max-[399px]:w-5 rounded-full ${step >= s.n ? "bg-[var(--mg-brand)]" : "bg-[var(--mg-border)]"}`}
                 aria-hidden
               />
               <p
-                className={`mt-1.5 truncate text-[11px] font-semibold ${
+                className={`mt-1.5 break-words text-xs font-semibold ${
                   step === s.n ? "text-[var(--mg-ink)]" : "text-[var(--mg-muted)]"
                 }`}
               >
@@ -250,6 +278,7 @@ export default function RegisterPage() {
                 <label htmlFor={phoneId} className="mb-1.5 block text-sm font-medium text-[var(--mg-ink)]">
                   {t("phone_label")}
                 </label>
+                <p className="mb-2 text-xs text-slate-600">{{az:"Bu nömrə saytda əlaqə və WhatsApp sifarişləri üçün görünəcək.",en:"This number will be public for contact and WhatsApp orders.",tr:"Bu numara iletişim ve WhatsApp siparişleri için sitede görünür.",ru:"Номер будет виден на сайте для связи и заказов WhatsApp."}[locale("/"+lang)]}</p>
                 <input
                   id={phoneId}
                   ref={phoneRef}
@@ -295,27 +324,19 @@ export default function RegisterPage() {
             </>
           )}
 
-          {step === 3 && (
-            <div className="space-y-3 rounded-xl border border-[var(--mg-border)] bg-[var(--mg-paper)] p-4 text-sm">
-              <p>
-                <span className="text-[var(--mg-muted)]">{t("full_name_label")}: </span>
-                <strong className="text-[var(--mg-ink)]">{fullName}</strong>
-              </p>
-              <p>
-                <span className="text-[var(--mg-muted)]">{t("username")}: </span>
-                <strong className="text-[var(--mg-ink)]">{username.trim().toLowerCase()}</strong>
-              </p>
-              <p>
-                <span className="text-[var(--mg-muted)]">{t("phone_label")}: </span>
-                <strong className="text-[var(--mg-ink)]">{phone}</strong>
-              </p>
-              <p>
-                <span className="text-[var(--mg-muted)]">{t("password")}: </span>
-                <strong className="tracking-widest text-[var(--mg-ink)]">••••••••</strong>
-              </p>
-            </div>
-          )}
+          {step===3 && <SiteDesigner value={site} onChange={setSite} lang={lang} max={plans.find(p=>p.slug==="free")?.max_templates}/>}
 
+          {step === 3 && demoAllowed && (
+            <fieldset className="space-y-2 text-sm">
+              <legend className="mb-2 font-semibold">{t("start_menu")}</legend>
+              {[false, true].map(value => (
+                <label key={String(value)} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border p-3">
+                  <input type="radio" name="menu-start" checked={demo === value} onChange={() => setDemo(value)} />
+                  {t(value ? "sample_menu" : "empty_menu")}
+                </label>
+              ))}
+            </fieldset>
+          )}
           {error ? (
             <p ref={errorRef} tabIndex={-1} role="alert" aria-live="assertive" className="text-sm text-[var(--mg-danger)]">
               {error}
@@ -329,7 +350,7 @@ export default function RegisterPage() {
                   {t("onboarding_back")}
                 </button>
               ) : null}
-              <button type="button" className={primaryCls} onClick={goNext}>
+              <button key="next" type="button" className={primaryCls} onClick={(e) => { e.preventDefault(); goNext(); }}>
                 {t("onboarding_next")}
               </button>
             </div>
@@ -338,7 +359,7 @@ export default function RegisterPage() {
               <button type="button" className={ghostCls} onClick={() => { setError(""); setStep(2); }}>
                 {t("onboarding_back")}
               </button>
-              <button type="submit" disabled={busy} className={primaryCls}>
+              <button key="create" type="submit" disabled={busy} className={primaryCls}>
                 {busy ? "…" : t("register_create")}
               </button>
             </div>

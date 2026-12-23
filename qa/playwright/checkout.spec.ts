@@ -94,7 +94,8 @@ for (const skin of SKIN_IDS) {
 
   test(`${skin} failed order stays on form; success shows accepted screen`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await openSkin(page, skin as SkinId);
+    await page.goto(`/r/${DEMO_SLUG}?previewTemplate=${skin}`);
+    await page.locator(`[data-skin="${skin}"]`).first().waitFor();
     await addFirstProduct(page);
     await openCart(page);
     await openCheckoutFromCart(page);
@@ -144,7 +145,7 @@ for (const skin of SKIN_IDS) {
     });
   });
 
-  test(`${skin} WhatsApp path does not claim accepted and does not POST`, async ({ page }) => {
+  test(`${skin} WhatsApp in preview does not claim acceptance or POST`, async ({ page }) => {
     let posted = false;
     await page.addInitScript(() => {
       Object.defineProperty(window, "open", {

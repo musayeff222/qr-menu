@@ -20,7 +20,7 @@ export default function Skin(props: GuestSkinProps) {
       <div className="skin-bella-classic mx-auto flex min-h-dvh max-w-5xl bg-[var(--mt-bg)] md:gap-0">
         <aside className="hidden w-52 shrink-0 border-r border-[var(--mt-muted)]/20 px-5 py-10 md:block">
           <p className="font-[ui-serif] text-lg italic">{m.name}</p>
-          <nav className="mt-8 space-y-1" aria-label="Bölmələr">
+          <nav className="mt-8 space-y-1" aria-label={m.t("categories")}>
             {m.categories.map((c) => {
               const id = Number(c.id);
               return (
@@ -55,7 +55,7 @@ export default function Skin(props: GuestSkinProps) {
             </div>
           </header>
 
-          <nav className="mb-8 flex gap-3 overflow-x-auto pb-1 md:hidden" aria-label="Bölmələr">
+          <nav className="mb-8 flex gap-3 overflow-x-auto pb-1 md:hidden" aria-label={m.t("categories")}>
             {m.categories.map((c) => {
               const id = Number(c.id);
               return (
@@ -66,7 +66,7 @@ export default function Skin(props: GuestSkinProps) {
                     m.setActiveCategory(id);
                     document.getElementById(`bella-cat-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
                   }}
-                  className={`whitespace-nowrap font-[ui-serif] text-sm ${
+                  className={`min-h-11 whitespace-nowrap font-[ui-serif] text-base ${
                     id === Number(m.activeCategory) ? "italic text-[var(--mt-primary)]" : "text-[var(--mt-muted)]"
                   }`}
                 >
@@ -90,23 +90,23 @@ export default function Skin(props: GuestSkinProps) {
                     return (
                       <li key={String(p.id)}>
                         <article className="flex items-start gap-3">
-                          <button type="button" onClick={() => m.setDetail(p)} className="shrink-0">
+                          <button type="button" aria-label={m.productName(p)} onClick={() => m.setDetail(p)} className="shrink-0">
                             <FallbackImg src={m.productImg(p)} alt="" className="h-[4.5rem] w-[4.5rem] rounded-md object-cover" />
                           </button>
                           <div className="min-w-0 flex-1">
-                            <div className="flex min-w-0 items-baseline gap-2">
+                            <div className="flex flex-wrap min-w-0 justify-between items-baseline gap-2">
                               <button
                                 type="button"
-                                className="min-w-0 truncate text-left font-[ui-serif] text-lg"
+                                className="min-w-0 break-words text-left font-[ui-serif] text-lg"
                                 onClick={() => m.setDetail(p)}
                               >
                                 {m.productName(p)}
                               </button>
-                              <span className="min-w-6 flex-1 border-b border-dotted border-[var(--mt-muted)]/70" />
+                              <span className="hidden sm:block sm:min-w-6 flex-1 border-b border-dotted border-[var(--mt-muted)]/70" />
                               <PriceTag product={p} className="shrink-0 font-[ui-serif]" />
                             </div>
                             {m.productDesc(p) ? (
-                              <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-[var(--mt-muted)]">
+                              <p className="mt-1 line-clamp-3 text-sm leading-relaxed text-[var(--mt-muted)]">
                                 {m.productDesc(p)}
                               </p>
                             ) : null}
@@ -115,7 +115,7 @@ export default function Skin(props: GuestSkinProps) {
                                 {m.tx("discount", "Kampaniya")}
                               </span>
                             ) : null}
-                            <AddBtn m={m} product={p} className="mt-1 text-[11px] uppercase tracking-[0.16em] text-[var(--mt-primary)]" />
+                            <AddBtn m={m} product={p} className="mt-1 text-sm tracking-wide text-[var(--mt-primary)]" />
                           </div>
                         </article>
                       </li>
