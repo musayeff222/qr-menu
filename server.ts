@@ -1932,7 +1932,15 @@ async function startServer() {
     const utc = (ms:number)=>new Date(ms).toISOString().slice(0,19).replace("T"," ");
     const orders = ()=>db("menu_orders").where({restaurant_id:id});
     const active = await orders().whereNotIn("status",["delivered","cancelled"]).count("* as n").first();
-    const revenue = await orders().where({status:"delivered"}).where("created_at",">=",utc(start)).where("created_at","<",utc(start+86400000)).sum("total_amount as amount").first();
+    // UTC timestamps, day boundaries at midnight in Baku. One aggregate for the full week.
+    const days=Array.from({length:7},(_,i)=>start-(6-i)*86400000);
+    const totals=await orders().where("created_at",">=",utc(days[0])).where("created_at","<",utc(start+86400000))
+      .select(...days.map((day,i)=>db.raw(
+        "COUNT(CASE WHEN created_at >= ? AND created_at < ? THEN 1 END) AS ??",
+        [utc(day),utc(day+86400000),"day"+i]
+      )),db.raw("SUM(CASE WHEN status = ? AND created_at >= ? THEN total_amount ELSE 0 END) AS amount",["delivered",utc(start)]))
+      .first() as unknown as Record<string,number|string|null> | undefined;
+    const week=days.map((day,i)=>({date:new Date(day+14400000).toISOString().slice(0,10),count:Number(totals?.["day"+i]||0)}));
     const scans = await db("scans").where({ restaurant_id: id }).count("* as c").first();
     const topProducts = await db("products")
       .where({ restaurant_id: id })
@@ -1940,7 +1948,7 @@ async function startServer() {
       .limit(5)
       .select("id", "name", "view_count", "price");
     res.json({
-      activeOrders:Number(active?.n || 0), todayRevenue:Number(revenue?.amount || 0),
+      activeOrders:Number(active?.n || 0), todayRevenue:Number(totals?.amount || 0),week,
       scans: Number((scans as { c?: string | number })?.c ?? 0),
       pageViews: Number(restaurant.total_page_views ?? 0),
       topProducts,

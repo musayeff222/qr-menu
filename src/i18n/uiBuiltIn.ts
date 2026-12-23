@@ -719,7 +719,7 @@ const EXT_AZ: Record<string, string> = {
   landing_benefit_speed_d:
     "Müştəri skan edir, seçir və WhatsApp-la sifariş verir — masa dövriyyəsi sürətlənir.",
   landing_templates_showcase_title: "Şablon önizləməsi",
-  landing_templates_showcase_sub: "Hazır UI ilə canlı nümunəyə baxın.",
+  landing_templates_showcase_sub: "Şablonu açın və menyunu müştəriniz kimi sınayın.",
   landing_preview_live: "Canlı bax",
   landing_plan_popular: "Ən populyar",
   landing_footer_tagline: "Restoranlar üçün müasir QR menyu platforması.",

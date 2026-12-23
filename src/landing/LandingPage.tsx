@@ -1,3 +1,4 @@
+import { RestaurantShowcase } from "./RestaurantShowcase";
 import {copy,locale,home,guides} from "../../siteCopy";
 import {SiteDesigner,draftSite} from "../SiteDesigner";
 import React, { useEffect, useState } from "react";
@@ -27,7 +28,6 @@ import type { LandingCms, LandingCmsCopy, LandingCmsFaqItem } from "../lib/landi
 import {
   CMS_COPY_I18N_KEYS,
   DEFAULT_FAQ,
-  DEFAULT_HERO_SHOWCASE_SLIDES,
   parseLandingCms,
   sectionEnabled,
 } from "../lib/landingCms";
@@ -42,70 +42,7 @@ function useT(lang: string) {
   return (key: string) => bundle[lang]?.[key] || bundle.en?.[key] || bundle.az?.[key] || key;
 }
 
-function HeroPhoneShowcase({
-  showcase,
-}: {
-  showcase?: LandingCms["showcase"];
-}) {
-  const slides =
-    Array.isArray(showcase?.slides) && showcase.slides.length > 0
-      ? showcase.slides
-      : DEFAULT_HERO_SHOWCASE_SLIDES;
-  const [slide, setSlide] = useState(0);
-  const reduced = useReducedMotion();
 
-  useEffect(() => {
-    if (reduced) return;
-    const id = window.setInterval(() => setSlide((p) => (p + 1) % slides.length), 3800);
-    return () => window.clearInterval(id);
-  }, [slides.length, reduced]);
-
-  const tpl = slides[slide % slides.length];
-
-  return (
-    <div className="relative mx-auto flex h-[380px] w-full max-w-[420px] items-center justify-center sm:h-[490px]">
-      <div className="absolute h-[280px] w-[280px] rounded-full bg-[#14ca9536] blur-[58px] sm:h-[400px] sm:w-[400px]" aria-hidden />
-      <div className="relative z-[2] h-[377px] w-[214px] rotate-6 overflow-hidden rounded-[35px] border-[7px] border-[#172630] bg-[#111922] shadow-[0_26px_80px_#0008] sm:h-[486px] sm:w-[253px] sm:rounded-[42px] sm:border-8">
-        <div className="absolute left-[79px] top-[11px] z-10 hidden h-[21px] w-[91px] rounded-full bg-[#0a1218] sm:block" aria-hidden />
-        <img
-          src={tpl.heroImage}
-          alt={`${tpl.name} — MenuGo nümunə menyu şablonu`}
-          className="h-full w-full object-cover"
-          width={253}
-          height={486}
-          loading="eager"
-          decoding="async"
-        />
-        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-4">
-          <p className="text-[10px] font-bold uppercase tracking-widest text-emerald-200">{tpl.category}</p>
-          <p className="text-sm font-bold text-white">{tpl.name}</p>
-        </div>
-      </div>
-      <div className="absolute left-0 top-16 z-[3] hidden rotate-[-7deg] rounded-[17px] bg-white p-3.5 shadow-xl sm:block">
-        <div className="flex items-center gap-2.5 text-[var(--mg-ink)]">
-          <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#d8fbec] text-[#087b5e]">
-            <Check size={18} />
-          </span>
-          <span>
-            <b className="block text-xs">Hər şey bir paneldə</b>
-            <small className="text-[10px] text-[#72837d]">Rahat menyu idarəetməsi</small>
-          </span>
-        </div>
-      </div>
-      <div className="absolute bottom-16 right-0 z-[3] hidden rotate-[-5deg] rounded-[17px] bg-white p-3.5 shadow-xl sm:block">
-        <div className="flex items-center gap-2.5 text-[var(--mg-ink)]">
-          <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#d8fbec] text-[#087b5e]">
-            <QrCode size={18} />
-          </span>
-          <span>
-            <b className="block text-xs">QR kodunuz hazır</b>
-            <small className="text-[10px] text-[#72837d]">Paylaşın və göstərin</small>
-          </span>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 const FaqRow: React.FC<{ item: LandingCmsFaqItem; defaultOpen?: boolean }> = ({ item, defaultOpen }) => {
   const [open, setOpen] = useState(!!defaultOpen);
@@ -302,7 +239,7 @@ export default function LandingPage() {
   ] as const;
 
   return (
-    <div className="min-h-screen bg-[var(--mg-paper)] text-[var(--mg-ink)] antialiased">
+    <div className="mg-home min-h-screen text-[var(--mg-ink)] antialiased">
       <header className="sticky top-0 z-50 bg-[var(--mg-paper)]/90 backdrop-blur-xl">
         <div className="mx-auto flex h-[76px] max-w-[1230px] items-center justify-between gap-4 px-4 sm:h-[88px] sm:px-6 lg:px-8">
           <Link reloadDocument to={home(lang)} className="flex min-w-0 items-center gap-2.5" aria-label={`${brand} ana səhifə`}>
@@ -388,19 +325,18 @@ export default function LandingPage() {
 
       <main>
         {sec("hero") ? (
-          <section className="px-4 pb-8 sm:px-6 lg:px-8">
-            <div className="mx-auto max-w-[1230px] overflow-hidden rounded-[23px] bg-[radial-gradient(circle_at_72%_18%,#1d6051_0,transparent_39%),linear-gradient(135deg,#09171e,#123138_65%,#0a2229)] px-5 py-10 text-white sm:rounded-[33px] sm:px-12 sm:py-16 lg:px-16">
-              <div className="grid items-center gap-8 lg:grid-cols-[1.03fr_0.97fr]">
-                <motion.div initial="hidden" animate="show" variants={fade}>
-                  <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#5bbf9b4d] bg-[#0aa9821c] px-3.5 py-2 text-[11px] font-extrabold uppercase tracking-wide text-[#b7ffe3]">
-                    <span className="h-1.5 w-1.5 rounded-full bg-[#30eeb3]" />
-                    {tc("hero_badge")}
-                  </p>
-                  <h1 className="max-w-[660px] text-[clamp(2.1rem,4.3vw,3.9rem)] font-semibold leading-[1.09] tracking-tight">
+        <section className="px-2 pb-8 sm:px-5">
+          <div className="hero-shell mx-auto max-w-[1320px] overflow-hidden rounded-[28px] px-5 py-8 text-white sm:p-12 lg:px-14 xl:px-20">
+            <div className="grid items-center gap-7 lg:grid-cols-[1fr_0.94fr] lg:gap-12">
+              <motion.div className="z-10 min-w-0" initial="hidden" animate="show" variants={fade}>
+                <p className="mb-6 flex items-center gap-2 text-xs font-bold uppercase tracking-[.17em] text-[#8fefca]">
+                  <QrCode size={18}/>{tc("hero_badge")}
+                </p>
+                <h1 className="text-balance text-[clamp(2.7rem,4.45vw,4rem)] font-semibold leading-[1.07] tracking-[-0.045em]">
                     {tc("hero_title")}
                   </h1>
                   <p className="mt-5 max-w-[530px] text-base leading-relaxed text-[#c4d6d4]">{tc("hero_sub")}</p>
-                  <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+                <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                     <Link reloadDocument
                 to={signup}
                       className="inline-flex min-h-12 items-center justify-center gap-2 rounded-[13px] bg-[#19d6a3] px-6 text-base font-extrabold text-[var(--mg-ink)]"
@@ -416,20 +352,20 @@ export default function LandingPage() {
                       <Globe size={16} /> {tc("cta_demo")}
                     </a>
                   </div>
-                  <p className="mt-6 text-xs font-semibold text-[#b6d2ce]">{tc("hero_trust")}</p>
+                <p className="mt-5 flex items-start gap-2 text-xs leading-relaxed text-[#cae6de]"><Check size={16} className="shrink-0 text-emerald-300"/>{tc("hero_trust")}</p>
                 </motion.div>
-                <HeroPhoneShowcase showcase={cms.showcase} />
+              <div className="mx-auto w-full min-w-0 max-w-[530px]"><RestaurantShowcase lang={lang} value={site} showcase={cms.showcase}/></div>
               </div>
             </div>
           </section>
         ) : null}
       {sec("hero") && <section id="site" className="mx-auto grid max-w-[1230px] items-center gap-7 px-4 py-10 sm:px-6 lg:grid-cols-2 lg:gap-16 lg:px-8">
         <div>
-          <p className="mb-3 text-sm font-bold text-emerald-800">MenuGo • Web + QR</p>
+          <p className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-emerald-800"><Globe size={16}/> {c[15]}</p>
           <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">{c[4]}</h2>
           <div className="mt-6 rounded-2xl bg-[#e8f8f2] p-5 text-[#0a3731]">
             <p className="font-bold">{c[6]}</p>
-            <p className="my-2 break-all font-mono text-sm">menyu.restoran.az → menugo.az/r/sahil-bistro</p>
+            <p className="my-3 break-all rounded-xl bg-white px-3 py-2.5 font-mono text-sm">menyu.restoran.az</p>
             <p className="text-sm leading-6">{c[7]}</p>
           </div>
         </div>
@@ -441,9 +377,7 @@ export default function LandingPage() {
         {sec("howItWorks") ? (
           <section id="how" className="scroll-mt-24 px-4 py-16 sm:px-6 sm:py-24 lg:px-8">
             <div className="mx-auto max-w-[1230px]">
-              <p className="text-center text-[11px] font-extrabold uppercase tracking-[0.2em] text-[var(--mg-brand-strong)]">
-                {t("landing_how_title")}
-              </p>
+
               <h2 className="mt-3 text-center text-[clamp(1.8rem,3vw,2.7rem)] font-semibold tracking-tight">
                 {tc("how_title")}
               </h2>
@@ -500,7 +434,7 @@ export default function LandingPage() {
                   <article key={tpl.id} className="overflow-hidden rounded-[23px] border border-[var(--mg-border)] bg-white">
                     <div className="aspect-[4/3] overflow-hidden">
                       <img
-                        src={tpl.heroImage}
+                      src={tpl.heroImage} onError={e=>e.currentTarget.hidden=true}
                         alt={`${tpl.name} — MenuGo menyu şablonu`}
                         className="h-full w-full object-cover"
                         loading="lazy"
@@ -587,24 +521,24 @@ export default function LandingPage() {
                       <article
                         key={p.id}
                         className={cn(
-                          "flex flex-col rounded-[22px] border p-8",
+                    "flex min-w-0 flex-col rounded-[26px] border p-6 sm:p-8",
                           popular
                             ? "border-[#0a2227] bg-[#0a2227] text-white"
                             : "border-[var(--mg-border)] bg-white"
                         )}
                       >
-                        <h3 className="text-2xl font-bold">{p.name}</h3>
+                  <div className="flex items-center justify-between gap-2"><h3 className="break-words text-2xl font-bold">{p.name}</h3>{popular?<Sparkles size={24} className="text-emerald-300"/>:<Store size={22} className="text-emerald-700"/>}</div>
                         <p className="mt-4 text-4xl font-semibold">
                           ₼{Number(p.price_monthly).toLocaleString(lang,{maximumFractionDigits:2})}
                           <span className={cn("text-base font-normal", popular ? "text-[#b9d2c8]" : "text-[var(--mg-muted)]")}>
                             {t("plan_price_month_suffix")}
                           </span>
                         </p>
-                        <ul className={cn("mt-6 flex-1 space-y-2 text-sm", popular ? "text-[#b9d2c8]" : "text-[var(--mg-muted)]")}>
-                          <li>{t("products")}: {lim(Number(p.max_products))}</li>
-                          <li>{t("categories")}: {lim(Number(p.max_categories))}</li>
-                          <li>{t("plan_max_templates")}: {lim(Number(p.max_templates))}</li>
-                          <li>WhatsApp: {p.whatsapp_order_enabled ? t("landing_comparison_us_order") : "—"}</li>
+                  <ul className="mt-5 flex-1 text-sm">
+                    <li>{t("products")} <strong>{lim(Number(p.max_products))}</strong></li>
+                    <li>{t("categories")} <strong>{lim(Number(p.max_categories))}</strong></li>
+                    <li>{t("plan_max_templates")} <strong>{lim(Number(p.max_templates))}</strong></li>
+                    <li>WhatsApp <strong>{p.whatsapp_order_enabled ? <Check aria-label={t("landing_comparison_us_order")} size={19}/> : "—"}</strong></li>
                         </ul>
                         <Link reloadDocument
                     to={signup+"&plan="+encodeURIComponent(p.slug)}
@@ -649,7 +583,7 @@ export default function LandingPage() {
             <div className="mx-auto grid max-w-6xl gap-10 lg:grid-cols-[0.9fr_1.1fr]">
               <div>
                 <h2 className="text-[clamp(1.8rem,3vw,2.7rem)] font-semibold">{tc("faq_title")}</h2>
-                <p className="mt-3 text-[var(--mg-muted)]">{tc("faq_sub")}</p>
+                <p className="mt-3 text-[var(--mg-muted)]">{support || cms.copy?.faq_sub ? tc("faq_sub") : <a className="underline" href="mailto:info@menugo.az">info@menugo.az</a>}</p>
               </div>
               <div className="rounded-[22px] border border-[var(--mg-border)] bg-white px-6 sm:px-8">
                 {faq.map((item, i) => (

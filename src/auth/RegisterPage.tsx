@@ -1,3 +1,5 @@
+import { RestaurantShowcase } from "../landing/RestaurantShowcase";
+import { Check, ImagePlus, X } from "lucide-react";
 import { SKIN_CATALOG } from "../menu-templates/skinCatalog";
 import { copy,locale } from "../../siteCopy";
 import { SiteDesigner,draftSite } from "../SiteDesigner";
@@ -12,6 +14,14 @@ const USERNAME_TAKEN = "Bu login artıq götürülüb";
 
 export default function RegisterPage() {
   const bundle = useI18nBundle();
+  const [logo,setLogo]=useState<File|null>(null);
+  const [logoUrl,setLogoUrl]=useState("");
+  useEffect(()=>{
+    if(!logo){setLogoUrl("");return}
+    const url=URL.createObjectURL(logo);
+    setLogoUrl(url);
+    return ()=>URL.revokeObjectURL(url);
+  },[logo]);
   const navigate = useNavigate();
   const params=new URLSearchParams(location.search);
   const [lang,setLang]=useState<string>(locale("/"+params.get("lang")));
@@ -139,7 +149,23 @@ export default function RegisterPage() {
         if (loginRes.ok && loginData.success && loginData.token) {
           localStorage.setItem("restaurantSession", loginData.token);
           localStorage.setItem("restaurantId", String(loginData.restaurantId));
-          navigate(`/restaurant/${loginData.restaurantId}/dashboard`, { replace: true });
+          let logoFailed=false;
+          if(logo){
+            try{
+              const headers={Authorization:"Bearer "+loginData.token};
+              const form=new FormData();
+              form.append("file",logo);
+              const upload=await fetch("/api/upload",{method:"POST",headers,body:form});
+              if(!upload.ok) throw Error("upload");
+              const {path}=await upload.json();
+              if(!path) throw Error("path");
+              const update=await fetch("/api/admin/restaurants/"+loginData.restaurantId+"/profile",{
+                method:"PUT",headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify({logo_url:path})
+              });
+              logoFailed=!update.ok;
+            }catch{logoFailed=true}
+          }
+          navigate(`/restaurant/${loginData.restaurantId}/dashboard`, {replace:true,state:{siteCreated:true,logoFailed}});
           return;
         }
       } catch {
@@ -156,7 +182,7 @@ export default function RegisterPage() {
   const fieldCls =
     "min-h-[48px] w-full rounded-xl border border-[var(--mg-border)] bg-white px-4 py-3 text-base text-[var(--mg-ink)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--mg-brand)]/35 focus:border-[var(--mg-brand)]";
   const primaryCls =
-    "min-h-[48px] w-full touch-manipulation rounded-xl bg-[var(--mg-brand)] py-3 text-base font-semibold text-white hover:bg-[var(--mg-brand-strong)] disabled:opacity-60";
+    "min-h-12 w-full touch-manipulation rounded-xl bg-[#09654f] px-3 py-3 text-base font-semibold text-white hover:bg-[#074b3b] disabled:opacity-60";
   const ghostCls =
     "min-h-[48px] min-w-20 px-3 shrink-0 rounded-xl border border-[var(--mg-border)] bg-white py-3 text-sm font-semibold text-[var(--mg-ink)]";
 
@@ -191,12 +217,11 @@ export default function RegisterPage() {
   ];
 
   return (
-      <AuthSplitLayout defaultTitle={c[0]} defaultSubtitle={c[1]}>
-      <div className="w-full rounded-2xl border border-[var(--mg-border)] bg-white p-5 shadow-xl sm:p-8">
-        <div className="mb-1 flex items-center justify-center gap-2 text-xl font-bold text-[var(--mg-brand-strong)]">
-          <Store className="shrink-0" size={22} aria-hidden /> {t("register_title")}
-        </div>
-        <label className="mb-4 flex justify-end">
+    <AuthSplitLayout defaultTitle={c[0]} defaultSubtitle={c[1]} preview={<RestaurantShowcase compact lang={lang} value={site} logo={logoUrl}/>}>
+      <div className="w-full rounded-[26px] border border-[#dae7e0] bg-white p-4 shadow-[0_18px_56px_-28px_#003d302e] sm:p-8">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <h2 className="flex items-center gap-2 text-xl font-bold tracking-tight text-[#103930]"><Store className="shrink-0" size={22} aria-hidden /> {t("register_title")}</h2>
+          <label>
           <span className="sr-only">{t("language")}</span>
           <select
             aria-label={t("language")}
@@ -209,30 +234,23 @@ export default function RegisterPage() {
             <option value="ru">RU</option>
             <option value="tr">TR</option>
           </select>
-        </label>
-        <p className="mb-5 text-center text-sm text-[var(--mg-muted)]">{c[4]}</p>
+          </label>
+        </div>
+        <p className="mb-5 text-sm text-[var(--mg-muted)]">{c[4]}</p>
         {intent!=="free" && <div className="mb-4 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-950">
           <strong>{plan?plan.name+" · ₼"+Number(plan.price_monthly)+t("plan_price_month_suffix"):t("loading")}</strong>
           <p className="my-2">{c[12]}</p>
           <button type="button" className="underline" onClick={()=>setIntent("free")}>{c[2]}</button>
         </div>}
 
-        <ol className="mb-6 grid grid-cols-1 min-[400px]:grid-cols-3 gap-2" aria-label="Qeydiyyat addımları">
-          {steps.map((s) => (
-            <li key={s.n} className="min-w-0 max-[399px]:flex max-[399px]:items-center max-[399px]:gap-2">
-              <div
-                className={`h-1.5 max-[399px]:w-5 rounded-full ${step >= s.n ? "bg-[var(--mg-brand)]" : "bg-[var(--mg-border)]"}`}
-                aria-hidden
-              />
-              <p
-                className={`mt-1.5 break-words text-xs font-semibold ${
-                  step === s.n ? "text-[var(--mg-ink)]" : "text-[var(--mg-muted)]"
-                }`}
-              >
-                {s.n}. {s.label}
-              </p>
-            </li>
-          ))}
+        <ol className="mb-6 grid grid-cols-3 gap-1.5">
+          {steps.map(s=><li key={s.n} aria-current={step===s.n?"step":undefined} className="min-w-0">
+            <span className="flex items-center gap-2">
+              <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-sm font-bold ${step>=s.n?"bg-[#0a7058] text-white":"bg-slate-100 text-slate-500"}`}>{step>s.n?<Check size={17}/>:s.n}</span>
+              <span className={`h-1 flex-1 rounded-full ${step>s.n?"bg-emerald-600":"bg-slate-100"}`}/>
+            </span>
+            <span className={`mt-2 block break-words text-xs font-semibold ${step===s.n?"text-emerald-800":"text-slate-500"}`}>{s.label}</span>
+          </li>)}
         </ol>
 
         <form onSubmit={submit} className="space-y-4" noValidate>
@@ -324,13 +342,32 @@ export default function RegisterPage() {
             </>
           )}
 
-          {step===3 && <SiteDesigner value={site} onChange={setSite} lang={lang} max={plans.find(p=>p.slug==="free")?.max_templates}/>}
+          {step===3 && <>
+            <div className="flex items-center gap-3 rounded-2xl border border-dashed border-emerald-700/40 bg-emerald-50/50 p-3">
+              <label className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-lg text-sm font-semibold text-emerald-900 focus-within:ring-2">
+                {logoUrl?<img src={logoUrl} alt="" className="h-12 w-12 rounded-xl object-cover"/>:<ImagePlus size={24}/>}
+                <span className="min-w-0 truncate">{logo?.name||"Logo"}<small className="block text-xs font-normal">PNG, JPG, WebP · 5 MB</small></span>
+                <input className="sr-only" type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{
+                  const f=e.target.files?.[0];e.target.value="";
+                  if(!f) return;
+                  if(f.size>5*1024*1024 || !["image/png","image/jpeg","image/webp"].includes(f.type)){setError("Logo · PNG, JPG, WebP · 5 MB");return}
+                  setError("");setLogo(f);
+                }}/>
+              </label>
+              {logo && <button type="button" aria-label={t("delete")} onClick={()=>setLogo(null)} className="p-2"><X size={18}/></button>}
+            </div>
+            <SiteDesigner value={site} onChange={setSite} lang={lang} max={plans.find(p=>p.slug==="free")?.max_templates}/>
+            <details className="rounded-xl bg-[#f2f7f4] p-3 lg:hidden">
+              <summary className="cursor-pointer py-1 text-sm font-semibold">{c[15]}</summary>
+              <div className="mx-auto my-5 max-w-[185px]"><RestaurantShowcase compact lang={lang} value={site} logo={logoUrl}/></div>
+            </details>
+          </>}
 
           {step === 3 && demoAllowed && (
             <fieldset className="space-y-2 text-sm">
               <legend className="mb-2 font-semibold">{t("start_menu")}</legend>
               {[false, true].map(value => (
-                <label key={String(value)} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border p-3">
+                <label key={String(value)} className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border p-3 accent-emerald-700 ${demo===value?"border-emerald-600 bg-emerald-50":""}`}>
                   <input type="radio" name="menu-start" checked={demo === value} onChange={() => setDemo(value)} />
                   {t(value ? "sample_menu" : "empty_menu")}
                 </label>

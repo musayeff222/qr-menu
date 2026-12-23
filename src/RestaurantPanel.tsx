@@ -438,7 +438,18 @@ export const RestaurantPanel = () => {
   /** Tam ekran QR menyu önizləməsi (save etmədən) */
   const [studioLivePreviewId, setStudioLivePreviewId] = useState<string | null>(null);
   const [studioPreviewTicket, setStudioPreviewTicket] = useState("");
-  const [dashStats,setDashStats]=useState<{activeOrders:number;todayRevenue:number;scans:number;pageViews:number;topProducts:any[]}|null>(null);
+  const [dashStats,setDashStats]=useState<{week:{date:string;count:number}[];activeOrders:number;todayRevenue:number;scans:number;pageViews:number;topProducts:any[]}|null>(null);
+  const week=dashStats?.week||[];
+  const peak=Math.max(1,...week.map(day=>day.count));
+  const ui=({
+    az:["Saytınız hazırdır","Loqo yüklənmədi. Dizayn bölməsində yenidən cəhd edin.","Son 7 gün","Sifarişlər","Sayta bax","Məhsul əlavə et"],
+    en:["Your site is ready","Logo upload failed. Retry in Design.","Last 7 days","Orders","View site","Add product"],
+    ru:["Ваш сайт готов","Логотип не загружен. Повторите в разделе дизайна.","За 7 дней","Заказы","На сайт","Добавить товар"],
+    tr:["Siteniz hazır","Logo yüklenemedi. Tasarım bölümünden tekrar deneyin.","Son 7 gün","Siparişler","Siteyi aç","Ürün ekle"]
+  })[siteLocale("/"+currentLang)];
+  useEffect(()=>{
+    if(productsNew && categories.length===1) setNewProd(prev=>prev.category_id?prev:{...prev,category_id:categories[0].id});
+  },[productsNew,categories]);
   const [queryOrders,setQueryOrders]=useState("");
   const siteText=siteCopy[siteLocale("/"+currentLang)];
   const qrKey="qrDownloaded:"+id+":"+restaurant?.slug;
@@ -1371,13 +1382,13 @@ export const RestaurantPanel = () => {
       <div
         className={cn(
           "flex flex-wrap items-center gap-2 sm:gap-3",
-          compact ? "flex-col items-stretch w-full" : "justify-end"
+          compact ? "justify-between w-full" : "justify-end"
         )}
       >
         <span
           className={cn(
             "inline-flex min-w-0 items-center gap-2 rounded-xl border border-[var(--mg-border)] dark:border-emerald-800 bg-[var(--mg-brand-soft)] dark:bg-emerald-500/10 px-3 font-bold text-[var(--mg-brand-strong)] dark:text-emerald-300",
-            compact ? "w-full min-h-11 py-2.5 text-[11px] leading-snug" : "max-w-[16rem] h-10 text-xs"
+              compact ? "flex-1 min-h-10 py-1.5 text-xs" : "max-w-[16rem] h-10 text-xs"
           )}
         >
           <CreditCard size={compact ? 15 : 16} className="shrink-0" />
@@ -1385,18 +1396,10 @@ export const RestaurantPanel = () => {
             {t("panel_active_plan_prefix")} {activePlanName}
           </span>
         </span>
-        <div className={cn("flex flex-wrap items-center gap-2", compact && "w-full justify-between")}>
+        <div className="flex items-center gap-2">
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => navigate(`${basePath}/settings/general`)}
-              className={cn(iconBtn, btnSize)}
-              title={t("settings")}
-              aria-label={t("settings")}
-            >
-              <Settings size={18} />
-            </button>
-            <button
+
+          {!compact && <button
               type="button"
               onClick={() => setDarkMode((v) => !v)}
               className={cn(iconBtn, btnSize)}
@@ -1404,7 +1407,7 @@ export const RestaurantPanel = () => {
               aria-label={t("panel_theme")}
             >
               {darkMode ? <Sun size={16} /> : <Moon size={16} />}
-            </button>
+          </button>}
             <select
               aria-label={t("language")}
               className={cn(
@@ -1420,7 +1423,7 @@ export const RestaurantPanel = () => {
               <option value="tr">TR</option>
             </select>
           </div>
-          <button
+          {!compact && <button
             type="button"
             onClick={() => navigate(`${basePath}/settings/general`)}
             className={cn(
@@ -1432,7 +1435,7 @@ export const RestaurantPanel = () => {
           >
             <UserCircle size={18} className="shrink-0" />
             <span className={cn(compact && "truncate")}>{t("panel_profile")}</span>
-          </button>
+          </button>}
         </div>
       </div>
     );
@@ -1616,7 +1619,7 @@ export const RestaurantPanel = () => {
             )}
           >
             {!sidebarCollapsed ? (
-              <span className="font-bold text-[var(--mg-ink)] flex items-center gap-2 min-w-0 text-sm">
+              <span className="font-bold text-[var(--mg-ink)] dark:text-white flex items-center gap-2 min-w-0 text-sm">
                 <BrandMark className="h-7 w-7 shrink-0" />
                 <span className="truncate">{restaurant.name}</span>
               </span>
@@ -1691,9 +1694,7 @@ export const RestaurantPanel = () => {
               {section === "dashboard" ? (
                 <>
                   <h1 className="sr-only">{t("dashboard")}</h1>
-                  <p className="text-sm text-gray-500 dark:text-slate-400 leading-relaxed">
-                    {t("panel_dash_sub")}
-                  </p>
+
                   <div className="relative">
                     <span className="absolute left-3 top-1/2 -translate-y-1/2 material-symbols-outlined text-slate-400 text-[20px] pointer-events-none">
                       search
@@ -1741,16 +1742,33 @@ export const RestaurantPanel = () => {
             </header>
 
             {section === "dashboard" ? (
-              <div className="space-y-8">
+          <div className="space-y-5">
+            <section className="relative overflow-hidden rounded-[24px] bg-[radial-gradient(ellipse_at_top_right,#256553,#0b332d_75%)] p-5 text-white sm:p-7">
+              <div className="relative flex flex-wrap items-center justify-between gap-5">
+                <div className="flex min-w-0 items-center gap-3">
+                  {restaurant.logo_url?<img className="h-14 w-14 rounded-2xl bg-white object-cover" src={restaurant.logo_url} alt=""/>:<span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-emerald-200 text-xl font-bold text-emerald-950">{restaurant.name?.[0]}</span>}
+                  <div className="min-w-0">
+                    <h2 className="break-words text-xl font-bold tracking-tight">{location.state?.siteCreated?ui[0]:restaurant.name}</h2>
+                    <a target="_blank" rel="noreferrer" href={"/r/"+restaurant.slug} className="break-all text-xs text-emerald-100 hover:underline">{window.location.host}/r/{restaurant.slug} ↗</a>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <a className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 text-sm font-semibold text-[#103930]" href={"/r/"+restaurant.slug} target="_blank" rel="noreferrer">{ui[4]} ↗</a>
+                  <Link className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/40 px-4 text-sm font-semibold" to={basePath+"/settings/qr"}><QrCode size={17}/> QR</Link>
+                </div>
+              </div>
+              {location.state?.logoFailed && <Link to={basePath+"/settings/design"} className="mt-4 block text-sm text-amber-200 underline">{ui[1]}</Link>}
+            </section>
           {planEnd && planEnd.getTime()-Date.now()<7*86400000 && <Link to={basePath+"/plan"} className="block rounded-xl bg-amber-100 p-4 text-amber-950">{panelWords[5]} · {planEnd.toLocaleDateString(currentLang)} →</Link>}
           {queryOrders.trim() && <div className="max-h-64 overflow-auto rounded-2xl border border-slate-200 p-4 text-sm" aria-live="polite">
             {dashOrders.length===0?t("orders_empty"):dashOrders.map(o=><p className="break-words py-2" key={o.id}>#{o.id} · {o.customer_name} · {o.customer_phone} · ₼{Number(o.total_amount).toFixed(2)}</p>)}
           </div>}
-          <div className="space-y-3">
-            <div className="flex justify-between font-semibold"><span>{siteText[10]}</span>{progress}%</div>
-            <div className="h-2 overflow-hidden rounded-full bg-slate-200"><div className="h-full rounded-full bg-emerald-600" style={{width:progress+"%"}}/></div>
-          </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <details className={cn(pageCardCls,"p-4 sm:p-5")} open={progress<100}>
+              <summary className="cursor-pointer text-sm font-bold">
+                {siteText[10]} <span className="float-right text-emerald-700 dark:text-emerald-300">{progress}%</span>
+                <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700"><div className="h-full rounded-full bg-emerald-500" style={{width:progress+"%"}}/></div>
+              </summary>
+              <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-3">
                   {[
               {done:Boolean(restaurant.name),to:basePath+"/settings/general",label:siteText[5],icon:"storefront"},
               {done:Boolean(restaurant.logo_url),to:basePath+"/settings/design",label:"Logo",icon:"image"},
@@ -1763,7 +1781,7 @@ export const RestaurantPanel = () => {
                     },
                     {
                       done: products.length > 0,
-                      to: `${basePath}/products/new`,
+                to: basePath+(categories.length?"/products/new":"/categories"),
                       label: t("panel_quick_product"),
                       icon: "add",
                     },
@@ -1788,9 +1806,9 @@ export const RestaurantPanel = () => {
                         }
                         navigate(card.to);
                       }}
-                      className="flex min-h-[52px] items-center gap-3 rounded-2xl border border-[var(--mg-border)] bg-white px-4 py-3 text-left shadow-sm touch-manipulation dark:border-slate-700 dark:bg-slate-800"
+                  className="flex min-h-12 min-w-0 flex-wrap items-center gap-2 rounded-xl border border-slate-200 px-2 py-2 text-left sm:flex-nowrap sm:px-3 dark:border-slate-700"
                     >
-                      <span
+                  <span
                         className={cn(
                           "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl",
                           card.done
@@ -1800,50 +1818,25 @@ export const RestaurantPanel = () => {
                       >
                         <span className="material-symbols-outlined text-[22px]">{card.done ? "check" : card.icon}</span>
                       </span>
-                      <span className="min-w-0 flex-1 text-sm font-semibold text-slate-900 dark:text-white">
+                  <span className="min-w-[60px] flex-1 break-words text-xs font-semibold text-slate-900 sm:text-sm dark:text-white">
                         {card.label}
                       </span>
                     </button>
                   ))}
                 </div>
-                {restaurant.slug ? (
-                  <div className="flex flex-wrap gap-2">
-                    <a
-                      href={`/r/${restaurant.slug}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex min-h-11 items-center rounded-xl bg-[var(--mg-brand)] px-4 text-sm font-semibold text-white"
-                    >
-                      {t("panel_view_menu")}
-                    </a>
-                    <Link
-                      to={`${basePath}/settings/qr`}
-                      className="inline-flex min-h-11 items-center rounded-xl border border-[var(--mg-border)] px-4 text-sm font-semibold"
-                    >
-                      {t("panel_qr_title")}
-                    </Link>
-                  </div>
-                ) : null}
-                <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
+            </details>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
                   {restaurantStatCards.map((item, i) => {
                     const inner = (
                       <Card
                         className={cn(
-                          "p-4 h-full relative border-0 shadow-md hover:shadow-xl transition-all duration-300 bg-gradient-to-br overflow-hidden",
-                          item.accent,
-                          "ring-1 ring-black/5 dark:ring-white/10"
-                        )}
-                      >
-                        <div
-                          className={cn(
-                            "absolute -right-6 -top-6 h-24 w-24 rounded-full opacity-30 blur-2xl pointer-events-none",
-                            item.iconBg.split(" ")[0]
-                          )}
-                        />
-                        <div className="relative flex gap-2 sm:gap-3 items-start">
+                        "h-full border border-slate-200/80 bg-white p-3 shadow-sm transition-shadow hover:shadow-md sm:p-4 dark:border-slate-700 dark:bg-slate-800"
+                      )}
+                    >
+                      <div className="flex flex-col items-start gap-3">
                           <div
                             className={cn(
-                              "w-10 h-10 sm:w-12 sm:h-12 rounded-lg sm:rounded-xl flex items-center justify-center shrink-0",
+                            "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl",
                               item.iconBg
                             )}
                           >
@@ -1855,7 +1848,7 @@ export const RestaurantPanel = () => {
                             </p>
                             <p
                               className={cn(
-                                "text-lg sm:text-2xl font-bold text-gray-900 dark:text-white mt-0.5 tabular-nums leading-snug",
+                              "mt-1 break-all text-xl font-bold leading-snug tabular-nums text-gray-900 dark:text-white",
                                 item.valClassName
                               )}
                             >
@@ -1885,63 +1878,25 @@ export const RestaurantPanel = () => {
                   })}
                 </div>
 
-                <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 sm:gap-6">
-                  <Card className={cn(pageCardCls, "xl:col-span-2 p-4 sm:p-6 overflow-x-auto")}>
-                    <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between mb-3 sm:mb-4 min-w-0">
-                      <h3 className="text-sm sm:text-base font-semibold text-gray-900 dark:text-white sm:truncate">
-                        {t("panel_limits_title")}
-                      </h3>
-                      <span className="text-[11px] text-slate-500 shrink-0">{t("panel_last_snapshot")}</span>
-                    </div>
-                    <div className="h-48 sm:h-52 rounded-xl bg-slate-50 dark:bg-slate-900/50 p-3 sm:p-4 flex items-end gap-2 sm:gap-3 min-w-0 overflow-x-auto">
-                      {planBreakdown.map((row) => (
-                        <div key={row.key} className="flex-1 min-w-[3rem] flex flex-col items-center gap-2">
-                          <div className="w-full rounded-lg bg-slate-200 dark:bg-slate-700 overflow-hidden h-36 flex items-end justify-center">
-                            {row.percent == null ? (
-                              <div
-                                className="w-full h-full flex flex-col items-center justify-center gap-1 bg-emerald-500/15 dark:bg-emerald-500/25"
-                                title={t("plan_unlimited_badge")}
-                              >
-                                <span className="text-xl font-black leading-none text-emerald-700 dark:text-emerald-300">
-                                  ∞
-                                </span>
-                                <span className="text-[9px] font-semibold uppercase tracking-wide text-emerald-800/90 dark:text-emerald-400/90 px-1 text-center">
-                                  {t("plan_unlimited_badge")}
-                                </span>
-                              </div>
-                            ) : (
-                              <div
-                                className="w-full rounded-lg transition-all duration-500"
-                                style={{
-                                  height: `${row.percent}%`,
-                                  background:
-                                    row.key === "categories"
-                                      ? "#6366F1"
-                                      : row.key === "products"
-                                        ? "#22C55E"
-                                        : "#0EA5E9",
-                                }}
-                              />
-                            )}
-                          </div>
-                          <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 text-center leading-tight">
-                            {row.label}
-                          </span>
-                        </div>
-                      ))}
-                      <div className="flex-1 min-w-[3rem] flex flex-col items-center gap-2">
-                        <div className="w-full rounded-lg bg-slate-200 dark:bg-slate-700 overflow-hidden h-36 flex items-end">
-                          <div
-                            className="w-full rounded-lg transition-all duration-500 bg-[var(--mg-brand)]"
-                            style={{ height: `${Math.min(100, Number(dashStats?.pageViews ?? 0) * 5)}%` }}
-                          />
-                        </div>
-                        <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 text-center leading-tight">
-                          {t("dash_menu_views")}
-                        </span>
-                      </div>
-                    </div>
-                  </Card>
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+              <Card className={cn(pageCardCls,"p-5 sm:p-6 xl:col-span-2")}>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div><h3 className="font-bold">{ui[3]}</h3><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{ui[2]} · Bakı</p></div>
+                  <strong className="text-2xl tabular-nums">{week.length?week.reduce((s,d)=>s+d.count,0):"—"}</strong>
+                </div>
+                <div className="mt-6 flex h-40 gap-2 sm:gap-4">
+                  {week.map((d,i)=><div key={d.date} className="flex min-w-0 flex-1 flex-col items-center justify-end gap-2 text-xs" title={d.date}>
+                    <strong>{d.count}</strong>
+                    <div className={cn("w-full max-w-12 rounded-md",d.count?i===6?"bg-emerald-600":"bg-emerald-300":"bg-slate-200 dark:bg-slate-600")} style={{height:Math.max(2,d.count/peak*108)}}/>
+                    <span className="text-[10px] sm:text-xs">{d.date.slice(8)}.{d.date.slice(5,7)}</span>
+                  </div>)}
+                </div>
+                <h3 className="mb-4 mt-7 border-t border-slate-200 pt-5 text-sm font-semibold dark:border-slate-700">{t("panel_limits_title")}</h3>
+                {planBreakdown.map(row=><div key={row.key} className="mt-3 text-xs">
+                  <div className="mb-1.5 flex justify-between gap-2"><span>{row.label}</span><strong>{row.used} / {row.max<0?"∞":row.max}</strong></div>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700"><div className="h-full rounded-full" style={{width:(row.percent??0)+"%",backgroundColor:row.color}}/></div>
+                </div>)}
+              </Card>
                   <Card className={cn(pageCardCls, "p-4 sm:p-6 min-w-0")}>
                     <h3 className="text-sm sm:text-base font-semibold mb-3 sm:mb-4 text-gray-900 dark:text-white">
                       {t("panel_recent_orders")}
@@ -3209,13 +3164,13 @@ export const RestaurantPanel = () => {
               ) : null}
               <div className="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <input
-                  placeholder={t("product_name_placeholder")}
+                      autoFocus placeholder={t("product_name_placeholder")}
                   className={inputCls}
                   value={newProd.name}
                   onChange={(e) => setNewProd({ ...newProd, name: e.target.value })}
                 />
                 <input
-                  type="number"
+                      type="number" inputMode="decimal" min="0" step="0.01"
                   placeholder={t("price_placeholder")}
                   className={inputCls}
                   value={newProd.price}

@@ -24,7 +24,7 @@ export function SiteDesigner({lang,value,onChange,max=MENU_TEMPLATES.length}:{la
     <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900">
       <div className="break-all px-4 py-2 text-xs text-slate-600">{c[14]} · menugo.az/r/{siteSlug(value.name.trim()||"Sahil Bistro")}</div>
       <div className="relative flex min-h-28 items-end bg-slate-900 p-4 text-white" style={{borderBottom:"6px solid "+value.color}}>
-        <img className="absolute inset-0 h-full w-full object-cover opacity-40" src={tpl.heroImage} alt="" loading="lazy"/>
+        <img className="absolute inset-0 h-full w-full object-cover opacity-40" key={tpl.id} src={tpl.heroImage} onError={e=>e.currentTarget.hidden=true} alt="" loading="lazy"/>
         <strong className="relative break-all text-xl">{value.name.trim()||"Sahil Bistro"}</strong>
       </div>
       <a className="flex min-h-12 items-center justify-between gap-2 px-4 font-semibold" target="_blank" rel="noopener noreferrer" href={"/r/"+DEMO_MENU_PREVIEW_SLUG+"?preview=true&studioPreview=1&previewTemplate="+encodeURIComponent(tpl.id)}>{tpl.name} <span>{c[3]} ↗</span></a>

@@ -8,11 +8,12 @@ const DEFAULT_BG =
   "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=1600&q=80&auto=format&fit=crop";
 
 export function AuthSplitLayout({
-  children,
+  children, preview,
   defaultTitle,
   defaultSubtitle,
 }: {
   children: React.ReactNode;
+  preview?: React.ReactNode;
   defaultTitle: string;
   defaultSubtitle: string;
 }) {
@@ -35,7 +36,7 @@ export function AuthSplitLayout({
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.5 }}
-        className="relative hidden max-h-[min(32vh,280px)] min-h-[120px] shrink-0 overflow-hidden sm:block lg:max-h-none lg:min-h-screen lg:w-[48%] xl:w-[52%]"
+        className="relative hidden max-h-[min(32vh,280px)] min-h-[120px] shrink-0 overflow-hidden bg-[#103930] sm:block lg:max-h-none lg:min-h-screen lg:w-[47%]"
       >
         <div
           className="absolute inset-0 bg-cover bg-center scale-105"
@@ -43,7 +44,8 @@ export function AuthSplitLayout({
         />
         <div className="absolute inset-0 bg-gradient-to-t lg:bg-gradient-to-r from-[var(--mg-ink)] via-[#0a1720cc] to-[#0a172055]" />
         <div className="absolute inset-0 bg-gradient-to-tr from-[#0dbe9140] via-transparent to-[#10293366]" />
-        <div className="relative z-10 flex h-full flex-col justify-end safe-area-pt px-comfort p-5 pb-6 sm:p-8 lg:justify-center lg:px-14 lg:py-16 xl:mr-12 xl:ml-auto xl:max-w-xl">
+        <div className="relative z-10 mx-auto flex h-full max-w-xl flex-col justify-center px-8 py-8 lg:px-14">
+          {preview && <div className="mb-10 hidden lg:block">{preview}</div>}
           <div className="mb-3 flex items-center gap-2 text-white lg:mb-6">
             <BrandMark className="h-10 w-10 sm:h-11 sm:w-11" />
             <BrandWordmark className="text-base font-bold tracking-tight text-white sm:text-lg" />

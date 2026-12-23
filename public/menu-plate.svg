@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400">
+<defs>
+<radialGradient id="crust"><stop offset=".84" stop-color="#b24d19"/><stop offset=".95" stop-color="#ffc060"/><stop offset="1" stop-color="#ae4d15"/></radialGradient>
+<radialGradient id="cheese"><stop stop-color="#ffecac"/><stop offset="1" stop-color="#ffb74a"/></radialGradient>
+<g id="slice"><path d="M0 0L-59 -144Q0 -170 59 -144Z" fill="url(#cheese)" stroke="#ce5022" stroke-width="3"/><g fill="#c9381d" stroke="#a8321a" stroke-width="2"><circle cy="-120" r="23"/><circle cx="-6" cy="-61" r="15"/></g><path d="M9 -78Q1 -105 35 -91Q27 -69 9 -78" fill="#508c37"/><path d="M9 -78L25 -87" stroke="#acd364" stroke-width="2"/><path d="M-28 -105Q-47 -114 -37 -131L-23 -122Z" fill="#fff1b7"/><circle cx="13" cy="-133" r="4" fill="#e9733e"/></g>
+</defs>
+<rect width="600" height="400" fill="#aa4b29"/><path fill="#e69a58" d="M0 0h600L0 290Z"/>
+<g transform="translate(333 210) rotate(-18)"><circle r="215" fill="#79321b" cy="13"/><circle r="211" fill="#fff6da"/><circle r="198" fill="#ebdbb5"/><circle r="185" fill="url(#crust)"/><circle r="161" fill="#d8471e"/>
+<use href="#slice" transform="rotate(0)"/>
+<use href="#slice" transform="rotate(45)"/>
+<use href="#slice" transform="rotate(90)"/>
+<use href="#slice" transform="rotate(135)"/>
+<use href="#slice" transform="rotate(180)"/>
+<use href="#slice" transform="rotate(225)"/>
+<use href="#slice" transform="rotate(270)"/>
+<use href="#slice" transform="rotate(315)"/>
+</g></svg>
