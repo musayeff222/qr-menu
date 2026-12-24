@@ -1,8 +1,8 @@
-export const SKIN_IDS = ["fastfood-pro", "ocean-modern", "bella-classic"] as const;
+export const SKIN_IDS = ["fastfood-pro", "ocean-modern", "bella-classic", "ember-grill", "moka-atelier", "sora-sushi"] as const;
 
 export type SkinId = (typeof SKIN_IDS)[number];
 
-/** 3 skins × 8 viewports */
+/** 6 skins × 8 viewports */
 export const VIEWPORTS = [
   { id: "320", width: 320, height: 680 },
   { id: "375", width: 375, height: 812 },

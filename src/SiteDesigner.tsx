@@ -16,7 +16,7 @@ export function SiteDesigner({lang,value,onChange,max=MENU_TEMPLATES.length}:{la
     <div className="flex flex-wrap items-end gap-3">
       <label className="min-w-0 flex-1 font-semibold">{c[8]}
         <select className="mt-2 block h-12 w-full rounded-xl border border-slate-300 bg-white px-2 text-base text-slate-900" value={value.design} onChange={e=>onChange({...value,design:e.target.value})}>
-          {MENU_TEMPLATES.filter(t=>MENU_TEMPLATE_IDS_ORDERED.slice(0,max).includes(t.id)).map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
+          {MENU_TEMPLATES.filter(t=>MENU_TEMPLATE_IDS_ORDERED.slice(0,max < 0 ? undefined : max).includes(t.id)).map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
         </select>
       </label>
       <label className="font-semibold">{c[9]}<input type="color" className="mt-2 block h-12 w-full cursor-pointer rounded-xl border border-slate-300 bg-white p-1" value={value.color} onChange={e=>onChange({...value,color:e.target.value})}/></label>

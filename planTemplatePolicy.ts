@@ -1,8 +1,11 @@
-/** Free max_templates=10 covers all 3. None are premium-gated. */
+/** Free max_templates=10 covers the full catalog. None are premium-gated. */
 export const MENU_TEMPLATE_IDS_ORDERED: string[] = [
   "bella-classic",
   "ocean-modern",
   "fastfood-pro",
+  "ember-grill",
+  "moka-atelier",
+  "sora-sushi",
 ];
 
 const PREMIUM = new Set<string>([]);

@@ -1,6 +1,6 @@
 import { DEFAULT_SKIN_ID, SKIN_IDS } from "./skinCatalog";
 
-/** Old 30-skin IDs plus earlier aliases → the 3 active designs. No DB write. */
+/** Old 30-skin IDs plus earlier aliases → original designs. No DB write. */
 const LEGACY: Record<string, string> = {
   smartweb: "fastfood-pro",
   "quick-kiosk": "fastfood-pro",

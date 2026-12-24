@@ -19,6 +19,9 @@ export type SkinMeta = {
 };
 
 const COVERS = {
+  ember: "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=1200&q=80&auto=format&fit=crop",
+  moka: "https://images.unsplash.com/photo-1488477181946-6428a0291777?w=1200&q=80&auto=format&fit=crop",
+  sora: "https://images.unsplash.com/photo-1579871494447-9811cf80d66c?w=1200&q=80&auto=format&fit=crop",
   fastfood: "https://images.unsplash.com/photo-1550547660-d9450f859349?w=1400&q=80&auto=format&fit=crop",
   ocean: "https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=1400&q=80&auto=format&fit=crop",
   bella: "https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=1400&q=80&auto=format&fit=crop",
@@ -101,10 +104,55 @@ export const SKIN_CATALOG: SkinMeta[] = [
       muted: "#7A6A58",
     }),
   },
+  {
+    id: "ember-grill",
+    name: "Ember Grill",
+    family: "Fine dining",
+    premium: false,
+    summary: "Qril və kabab restoranları üçün tünd fon, iri fotolar və üfüqi yemək qalereyası.",
+    header: "panoramic cover and bold wordmark",
+    navigation: "category shortcuts",
+    productCards: "snap gallery with photo captions",
+    detail: "photo sheet",
+    cart: "bottom sheet",
+    page: "horizontal galleries",
+    cover: COVERS.ember,
+    defaults: pal("#FFAB66", "#38251C", "#171311", "#FFF5E7", { surface: "#29211D", muted: "#CEBFB3" }),
+  },
+  {
+    id: "moka-atelier",
+    name: "Moka Atelier",
+    family: "Cafe",
+    premium: false,
+    summary: "Kafe və şirniyyat evləri üçün dairəvi fotolar və açılıb-bağlanan kateqoriyalar.",
+    header: "split cover with arched photo",
+    navigation: "expandable chapters",
+    productCards: "round thumbnail and price list",
+    detail: "photo sheet",
+    cart: "bottom sheet",
+    page: "accordion",
+    cover: COVERS.moka,
+    defaults: pal("#375744", "#DFE6D7", "#FAF6EC", "#30281F", { surface: "#FFFDF8", muted: "#716454" }),
+  },
+  {
+    id: "sora-sushi",
+    name: "Sora Sushi",
+    family: "Bistro",
+    premium: false,
+    summary: "Suşi və Asiya mətbəxi üçün yan kateqoriya paneli və foto kartlar.",
+    header: "compact logo and banner",
+    navigation: "vertical category rail",
+    productCards: "adaptive tile grid",
+    detail: "photo sheet",
+    cart: "bottom sheet",
+    page: "single category with global search",
+    cover: COVERS.sora,
+    defaults: pal("#B62B24", "#F8E6E0", "#F4F4F1", "#1D2121", { muted: "#626461" }),
+  },
 ];
 
-if (SKIN_CATALOG.length !== 3) {
-  throw new Error(`skinCatalog expected 3, got ${SKIN_CATALOG.length}`);
+if (new Set(SKIN_CATALOG.map(s => s.id)).size !== SKIN_CATALOG.length) {
+  throw new Error("Duplicate menu skin ID");
 }
 
 export const SKIN_IDS = SKIN_CATALOG.map((s) => s.id);

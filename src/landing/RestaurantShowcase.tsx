@@ -7,7 +7,7 @@ import type { LandingCms } from "../lib/landingCms";
 import "./showcase.css";
 
 type Props={lang:string;value:{name:string;design:string;color:string};logo?:string;showcase?:LandingCms["showcase"];compact?:boolean};
-const dishes=["Classic Burger","Brunch","Bella Special"];
+const dishes=["Classic Burger","Brunch","Bella Special","Grill Mix","Tiramisu","Sushi Set"];
 export function RestaurantShowcase({lang,value,logo,showcase,compact}:Props){
   const [selected,setSelected]=useState(0);
   const index=Math.max(0,MENU_TEMPLATES.findIndex(t=>t.id===value.design));
@@ -16,7 +16,7 @@ export function RestaurantShowcase({lang,value,logo,showcase,compact}:Props){
   const hero=showcase?.slides?.[selected]?.heroImage || tpl.heroImage;
   const link="/r/"+DEMO_MENU_PREVIEW_SLUG+"?preview=true&studioPreview=1&previewTemplate="+encodeURIComponent(tpl.id);
   const image=(src:string,i:number)=><div className={"dish dish-"+i}><img key={src} src={src} alt="" onError={e=>e.currentTarget.hidden=true} /></div>;
-  const rows=dishes.map((_,i)=>{
+  const rows=dishes.slice(0,3).map((_,i)=>{
     const slide=showcase?.slides?.[(selected+i+1)%showcase.slides.length];
     const n=(index+i)%MENU_TEMPLATES.length;
     return {name:slide?.name.replace(" Menyusu","")||dishes[n],img:slide?.heroImage||MENU_TEMPLATES[n].heroImage};
