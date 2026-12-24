@@ -90,6 +90,12 @@ export default function LandingPage() {
   const bundle = useI18nBundle();
   const reduced = useReducedMotion();
   const lang=locale(window.location.pathname);
+  const labels = {
+    az: { demo: "Qeydiyyatsız sına", recommended: "Tövsiyə olunan", analytics: "Statistika", unlimited: "Limitsiz" },
+    tr: { demo: "Kayıt olmadan dene", recommended: "Önerilen", analytics: "İstatistikler", unlimited: "Sınırsız" },
+    en: { demo: "Try without signing up", recommended: "Recommended", analytics: "Analytics", unlimited: "Unlimited" },
+    ru: { demo: "Попробовать без регистрации", recommended: "Рекомендуем", analytics: "Статистика", unlimited: "Без ограничений" },
+  }[lang];
   const c=copy[lang];
   const setLang=(l:string)=>window.location.assign(home(l)+location.search+location.hash);
   const [site,setSite]=useState(draftSite);
@@ -159,7 +165,7 @@ export default function LandingPage() {
   const tc = (k: keyof LandingCmsCopy) => {
     const raw = cms.copy?.[k];
     if (raw != null && String(raw).trim()) return String(raw).trim();
-    const defaults:Record<string,string>={hero_badge:"MenuGo • Web + QR",hero_title:c[0],hero_sub:c[1],cta_primary:c[2],cta_demo:c[3],hero_trust:c[11],footer_tagline:c[4]};
+    const defaults:Record<string,string>={hero_badge:"MenuGo • Web + QR",hero_title:c[0],hero_sub:c[1],cta_primary:c[2],cta_demo:labels.demo,hero_trust:c[11],footer_tagline:c[4]};
     if(defaults[k]) return defaults[k];
     return t(CMS_COPY_I18N_KEYS[k]);
   };
@@ -202,7 +208,7 @@ export default function LandingPage() {
     document.documentElement.setAttribute("lang", lang);
   }, [lang, bundle, cms.copy]);
 
-  const lim = (n: number) => (n < 0 ? "∞" : String(n));
+  const lim = (n: number) => (n < 0 ? labels.unlimited : String(n));
   const brand = tc("brand_name") || "MenuGo";
   const demoLeadUrl = `/demo/${DEMO_QR_PUBLIC_SLUG}`;
   const demoBase = `/r/${DEMO_MENU_PREVIEW_SLUG}?preview=true&studioPreview=1`;
@@ -215,8 +221,8 @@ export default function LandingPage() {
   };
   const faq: LandingCmsFaqItem[]=cms.faq?.length && JSON.stringify(cms.faq)!==JSON.stringify(DEFAULT_FAQ)?cms.faq:localizedFaq[lang];
   const verifiedTestimonials = (cms.testimonials || []).filter((r) => r.quote && r.name);
-  const popularIx = plans.findIndex((p) => p.slug === "pro" || p.slug === "standart" || p.slug === "premium");
-  const popularPlanIndex = popularIx >= 0 ? popularIx : plans.length > 1 ? 1 : 0;
+  const popularIx = plans.findIndex(p => p.slug.toLowerCase() === "premium");
+  const popularPlanIndex = popularIx;
 
   const fade = reduced
     ? { hidden: { opacity: 1 }, show: { opacity: 1 } }
@@ -329,9 +335,14 @@ export default function LandingPage() {
           <div className="hero-shell mx-auto max-w-[1320px] overflow-hidden rounded-[28px] px-5 py-8 text-white sm:p-12 lg:px-14 xl:px-20">
             <div className="grid items-center gap-7 lg:grid-cols-[1fr_0.94fr] lg:gap-12">
               <motion.div className="z-10 min-w-0" initial="hidden" animate="show" variants={fade}>
-                <p className="mb-6 flex items-center gap-2 text-xs font-bold uppercase tracking-[.17em] text-[#8fefca]">
+                <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+                <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[.13em] text-[#8fefca]">
                   <QrCode size={18}/>{tc("hero_badge")}
                 </p>
+                <a href="#site" className="inline-flex min-h-9 items-center gap-2 rounded-full border border-white/25 bg-white/5 px-3 text-xs font-semibold text-white hover:bg-white/15">
+                  <Globe size={14} className="shrink-0 text-[#8fefca]"/>{c[6]}<ArrowRight size={13}/>
+                </a>
+                </div>
                 <h1 className="text-balance text-[clamp(2.7rem,4.45vw,4rem)] font-semibold leading-[1.07] tracking-[-0.045em]">
                     {tc("hero_title")}
                   </h1>
@@ -359,7 +370,7 @@ export default function LandingPage() {
             </div>
           </section>
         ) : null}
-      {sec("hero") && <section id="site" className="mx-auto grid max-w-[1230px] items-center gap-7 px-4 py-10 sm:px-6 lg:grid-cols-2 lg:gap-16 lg:px-8">
+      {sec("hero") && <section id="site" className="scroll-mt-24 mx-auto grid max-w-[1230px] items-center gap-7 px-4 py-10 sm:px-6 lg:grid-cols-2 lg:gap-16 lg:px-8">
         <div>
           <p className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-emerald-800"><Globe size={16}/> {c[15]}</p>
           <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">{c[4]}</h2>
@@ -432,27 +443,20 @@ export default function LandingPage() {
               <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                 {showcaseTemplates.map((tpl) => (
                   <article key={tpl.id} className="overflow-hidden rounded-[23px] border border-[var(--mg-border)] bg-white">
-                    <div className="aspect-[4/3] overflow-hidden">
-                      <img
-                      src={tpl.heroImage} onError={e=>e.currentTarget.hidden=true}
-                        alt={`${tpl.name} — MenuGo menyu şablonu`}
-                        className="h-full w-full object-cover"
-                        loading="lazy"
-                        width={400}
-                        height={300}
-                      />
-                    </div>
-                    <div className="flex items-center justify-between p-5">
-                      <p className="font-bold">{tpl.name}</p>
-                      <a
-                        href={`${demoBase}&previewTemplate=${encodeURIComponent(tpl.id)}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-sm font-semibold text-[var(--mg-brand-strong)]"
-                      >
-                        {t("landing_preview_live")}
-                      </a>
-                    </div>
+                    <a className="template-link" href={`${demoBase}&previewTemplate=${encodeURIComponent(tpl.id)}`}
+                      target="_blank" rel="noopener noreferrer">
+                      <div className="preview-stage" style={{backgroundColor:tpl.theme.background}}>
+                        <div className="preview-phone">
+                          <img src={`/previews/${tpl.id}.svg`} alt="" loading="lazy" width={375} height={680}/>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 p-5">
+                        <h3 className="text-lg font-bold">{tpl.name}</h3>
+                        <span className="inline-flex items-center gap-1 text-sm font-bold text-emerald-800">
+                          {t("landing_preview_live")} <ArrowRight size={16} />
+                        </span>
+                      </div>
+                    </a>
                   </article>
                 ))}
               </div>
@@ -527,7 +531,7 @@ export default function LandingPage() {
                             : "border-[var(--mg-border)] bg-white"
                         )}
                       >
-                  <div className="flex items-center justify-between gap-2"><h3 className="break-words text-2xl font-bold">{p.name}</h3>{popular?<Sparkles size={24} className="text-emerald-300"/>:<Store size={22} className="text-emerald-700"/>}</div>
+                  <div className="flex items-center justify-between gap-2 flex-wrap"><h3 className="break-words text-2xl font-bold">{p.name}</h3>{popular?<span className="inline-flex items-center gap-1.5 rounded-full bg-[#bdf9e7] px-3 py-1.5 text-xs font-bold text-[#0a302a]"><Sparkles size={14}/>{labels.recommended}</span>:<Store size={22} className="text-emerald-700"/>}</div>
                         <p className="mt-4 text-4xl font-semibold">
                           ₼{Number(p.price_monthly).toLocaleString(lang,{maximumFractionDigits:2})}
                           <span className={cn("text-base font-normal", popular ? "text-[#b9d2c8]" : "text-[var(--mg-muted)]")}>
@@ -538,7 +542,8 @@ export default function LandingPage() {
                     <li>{t("products")} <strong>{lim(Number(p.max_products))}</strong></li>
                     <li>{t("categories")} <strong>{lim(Number(p.max_categories))}</strong></li>
                     <li>{t("plan_max_templates")} <strong>{lim(Number(p.max_templates))}</strong></li>
-                    <li>WhatsApp <strong>{p.whatsapp_order_enabled ? <Check aria-label={t("landing_comparison_us_order")} size={19}/> : "—"}</strong></li>
+                    {p.analytics_enabled != null && <li>{labels.analytics} <strong>{Number(p.analytics_enabled) ? <Check size={19} aria-label="✓"/> : "—"}</strong></li>}
+                    <li>WhatsApp <strong>{Number(p.whatsapp_order_enabled) ? <Check aria-label={t("landing_comparison_us_order")} size={19}/> : "—"}</strong></li>
                         </ul>
                         <Link reloadDocument
                     to={signup+"&plan="+encodeURIComponent(p.slug)}

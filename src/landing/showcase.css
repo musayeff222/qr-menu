@@ -37,8 +37,6 @@
 .phone-device .dish-list span{right:0;width:3cqw;height:3cqw}
 .skin-2 .menu-heading{font-family:Georgia,serif}
 .skin-1 .dish-list .dish{border-radius:50%}
-.qr-stamp{position:absolute;left:6%;bottom:1%;display:flex;gap:1.4cqw;align-items:center;padding:1.2cqw 2.2cqw 1.2cqw 1.2cqw;background:#ffde95;box-shadow:0 2cqw 7cqw #14262633;border-radius:2cqw;transform:rotate(-6deg);font-weight:800;font-size:3cqw}
-.qr-stamp svg{width:8cqw;height:8cqw}
 .sample-tools,.sample-tools>div,.sample-tools a{display:flex;justify-content:center;align-items:center}
 .sample-tools{gap:14px;margin-top:14px;color:white;font-size:12px;font-weight:600}
 .sample-tools a{gap:6px;min-height:44px}
@@ -55,8 +53,32 @@
 .mg-home #pricing article{box-shadow:0 14px 38px -26px #032a25aa}
 .mg-home #pricing li{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid #82979338;padding:12px 0}
 .mg-home #pricing li:last-child{border:0}
-.mg-home #templates article img{transition:transform .4s}
-.mg-home #templates article:hover img{transform:scale(1.04)}
-.mg-home #templates article>div:first-child{background:url('/menu-plate.svg') center/cover}
 .mg-home a:focus-visible,.sample-tools button:focus-visible{outline:3px solid #f5b344;outline-offset:3px}
-@media(max-width:640px){.mg-home #site{padding-top:1rem}.mg-home #how{padding:3rem 1rem}.mg-home .hero-shell h1{font-size:clamp(1.85rem,8.1vw,2.8rem)}}
+@media(max-width:640px){.mg-home #site{padding-top:1rem}.mg-home #how{padding:3rem 1rem}.mg-home .hero-shell h1{font-size:clamp(1.75rem,7.65vw,2.55rem)}}
+
+.mg-home .hero-shell h1 {overflow-wrap:anywhere}
+.mg-home .desktop-device {border-radius:2.8cqw;transform:rotate(-2deg);box-shadow:0 2px 0 #799088,0 6cqw 10cqw -3cqw #001c1caa}
+.mg-home .phone-device {border-color:#0b1716;box-shadow:0 0 0 .32cqw #98aca6,0 3cqw 8cqw #001c1c99}
+.mg-home .phone-device::after {content:"";display:block;width:33%;height:.8cqw;margin:1cqw auto 1.3cqw;border-radius:99px;background:#122926}
+.demo-code {position:absolute;bottom:0;left:7%;display:grid;justify-items:center;width:clamp(94px,23cqw,124px);border-radius:14px;overflow:hidden;background:white;color:#0a302a;box-shadow:0 9px 25px #001b1744}
+.demo-code img {width:100%;aspect-ratio:1}
+.demo-code span {width:100%;padding:5px;background:#bdf9e7;text-align:center;font-size:11px;font-weight:800;letter-spacing:.08em}
+.template-link {display:block}
+.mg-home .template-link:focus-visible {outline-offset:-4px;position:relative;z-index:1}
+.preview-stage {display:grid;justify-items:center;overflow:hidden;padding:26px 14px 0;background-image:radial-gradient(ellipse at center bottom,#0dbe9130,transparent 79%)}
+.preview-phone {width:min(76%,230px);border-radius:30px 30px 0 0;border:7px solid #10221f;border-bottom:0;overflow:hidden;box-shadow:0 0 0 1px #92a49e,0 15px 42px #102e2938;aspect-ratio:1/1.53;background:#fff}
+.preview-phone img {display:block;width:100%;height:auto}
+@media(hover:hover) and (prefers-reduced-motion:no-preference) {
+  .preview-phone {transition:transform .25s ease}
+  .template-link:hover .preview-phone {transform:translateY(-7px) scale(1.04)}
+}
+@media(max-width:639px) {
+  .mg-home header>div:first-child {height:66px;gap:8px}
+  .mg-home .hero-shell {padding:22px 18px 14px}
+  .mg-home .hero-shell h1+p {margin-top:14px;font-size:15px}
+  .mg-home .hero-shell a {white-space:normal;overflow-wrap:anywhere;text-align:center}
+  .sample-tools {flex-wrap:wrap;gap:4px 12px}
+  .sample-tools button {min-width:28px}
+  .mg-home #templates {padding-block:40px}
+  .mg-home #templates .preview-phone {width:198px}
+}

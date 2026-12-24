@@ -1,8 +1,8 @@
 import { useState, type CSSProperties } from "react";
-import { ArrowUpRight, Globe, QrCode, ShoppingBag, Utensils } from "lucide-react";
+import { ArrowUpRight, Globe, ShoppingBag, Utensils } from "lucide-react";
 import { MENU_TEMPLATES } from "../menu-templates";
 import { copy, locale, siteSlug } from "../../siteCopy";
-import { DEMO_MENU_PREVIEW_SLUG } from "../demoMenuSlug";
+import { DEMO_MENU_PREVIEW_SLUG, DEMO_QR_PUBLIC_SLUG } from "../demoMenuSlug";
 import type { LandingCms } from "../lib/landingCms";
 import "./showcase.css";
 
@@ -34,7 +34,10 @@ export function RestaurantShowcase({lang,value,logo,showcase,compact}:Props){
     <div className="device-stage">
       {!compact && <div className="desktop-device">{menu(false)}</div>}
       <div className={"phone-device skin-"+index}>{menu(true)}</div>
-      {!compact && <div className="qr-stamp"><QrCode/><span>QR</span></div>}
+      {!compact && <a className="demo-code" href={`/demo/${DEMO_QR_PUBLIC_SLUG}`} target="_blank" rel="noopener noreferrer" aria-label={c[3]}>
+        <img src="/previews/demo.svg" alt="" width={120} height={120} />
+        <span>QR · DEMO</span>
+      </a>}
     </div>
     {!compact && <div className="sample-tools">
       <div>{showcase?.slides?.slice(0,5).map((s,i)=><button key={s.id} type="button" aria-label={s.name} aria-pressed={i===selected} onClick={()=>setSelected(i)}><span/></button>)}</div>
